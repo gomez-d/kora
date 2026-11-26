@@ -108,6 +108,18 @@ class FlexibleDocumentSerializer(serializers.Serializer):
             if not isinstance(document['input_context'], dict):
                 errors['input_context'] = ['Must be an object.']
 
+            # Validate common AI processing attributes when provided.
+            # Keep them optional to support existing flexible documents.
+            optional_string_fields = [
+                'request_id',
+                'processing_type',
+                'status'
+            ]
+
+            for field in optional_string_fields:
+                if field in document and not isinstance(document[field], str):
+                    errors[field] = ['Must be a string.']
+
         if document_type == 'ai_recommendations':
             if not isinstance(document['recommendation'], (str, dict)):
                 errors['recommendation'] = [
