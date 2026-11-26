@@ -32,6 +32,17 @@ class FlexibleDocumentSerializer(serializers.Serializer):
         document_type = attrs['document_type']
         document = attrs['document']
 
+        # Prevent clients from assigning MongoDB-managed identifiers.
+        # MongoDB generates _id automatically when inserting a new document.
+        if '_id' in document:
+            raise serializers.ValidationError(
+                {
+                    'document': {
+                        '_id': ['The _id field cannot be provided.']
+                    }
+                }
+            )
+
         required_fields = {
             'ai_recommendations': [
                 'user_id',
