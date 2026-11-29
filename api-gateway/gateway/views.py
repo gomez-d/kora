@@ -261,7 +261,30 @@ class AIProxyView(APIView):
                 else:
                     url = f"{settings.AI_SERVICE_URL}/ai/{path}"
 
+                # Reject internal requests when the shared credential is missing.
+                if not settings.AI_INTERNAL_SERVICE_TOKEN:
+                    return self.finalize_response(
+                        drf_request,
+                        Response(
+                            {"detail": "AI internal authentication is not configured."},
+                            status=503,
+                        ),
+                        *args,
+                        **kwargs,
+                    )
+
+                # Build the headers required for the multipart request.
                 headers = build_forward_headers(drf_request)
+
+                # Keep client credentials and IP information out of AI requests.
+                # Preserve Content-Type for multipart image uploads.
+                headers.pop("Authorization", None)
+                headers.pop("X-Forwarded-For", None)
+
+                # Authenticate the Gateway and forward the identity validated by JWT.
+                # Never trust user identifiers supplied in client request headers.
+                headers["X-Internal-Token"] = settings.AI_INTERNAL_SERVICE_TOKEN
+                headers["X-User-ID"] = str(drf_request.user.user_id)
 
                 try:
                     response = forward_request(
@@ -299,11 +322,29 @@ class AIProxyView(APIView):
         path = kwargs["path"].strip("/")
         url = f"{settings.AI_SERVICE_URL}/ai/{path}"
 
+        # Reject internal requests when the shared service credential is missing.
+        if not settings.AI_INTERNAL_SERVICE_TOKEN:
+            return Response(
+                {"detail": "AI internal authentication is not configured."},
+                status=503
+            )
+
+        # Forward only the identity obtained from the validated JWT.
+        # Authenticate the Gateway when communicating with the AI service.
+        headers = build_forward_headers(request)
+
+        # Do not forward client authentication credentials to the AI service.
+        # The internal service token and validated UUID are sufficient.
+        headers.pop("Authorization", None)
+        headers.pop("X-Forwarded-For", None)
+
+        headers["X-Internal-Token"] = settings.AI_INTERNAL_SERVICE_TOKEN
+        headers["X-User-ID"] = str(request.user.user_id)
         try:
             response = forward_request(
                 method="POST",
                 url=url,
-                headers=build_forward_headers(request),
+                headers=headers,
                 params=request.query_params,
                 json=request.data,
             )
