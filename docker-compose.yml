@@ -1,4 +1,4 @@
-﻿# Kora V2.0.0 â€” Docker Compose
+﻿# Kora V3.0.0 â€” Docker Compose
 
 services:
   # ---------------------------------------------------------------------------
@@ -120,6 +120,19 @@ services:
       - ./svc-ai/.env.docker
     ports:
       - "${AI_PORT:-8004}:8000"
+    depends_on:
+      redis:
+        condition: service_healthy
+    volumes:
+      - ai_images:/tmp/kora-images
+    restart: unless-stopped
+
+  svc-ai-worker:
+    build: ./svc-ai
+    command: ["python", "worker.py"]
+    env_file:
+      - ./svc-ai/.env
+      - ./svc-ai/.env.docker
     depends_on:
       redis:
         condition: service_healthy
