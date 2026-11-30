@@ -1,0 +1,5 @@
+# Production dependencies
+-r requirements.txt
+
+# Testing dependencies
+pytest==9.2.0

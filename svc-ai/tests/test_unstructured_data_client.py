@@ -27,14 +27,15 @@ class UnstructuredDataClientTests(unittest.TestCase):
         client.base_url = "http://svc-unstructured-data:8000"
         client.timeout = 10
 
+        # Build a valid pending AI processing document.
         document = {
-            "request_id": "test-request-id",
+            "request_id": "a0c40f9e-6226-46f7-9d68-83f56974b264",
             "user_id": "00588cb3-1587-4b44-bd6d-a1ff7f722aec",
             "processing_type": "llm_recommendation",
             "model": "test-model",
-            "status": "completed",
+            "status": "pending",
             "input_context": {"source": "text"},
-            "recommendation": {"content": "Test recommendation"}
+            "metadata": {"service": "svc-ai"}
         }
 
         mock_response = Mock()
@@ -59,6 +60,7 @@ class UnstructuredDataClientTests(unittest.TestCase):
         self.assertTrue(result["success"])
         self.assertEqual(result["status_code"], 201)
 
+        # Verify that both service authentication and user ownership are forwarded.
         mock_post.assert_called_once_with(
             "http://svc-unstructured-data:8000/api/documents/",
             json={
@@ -66,7 +68,8 @@ class UnstructuredDataClientTests(unittest.TestCase):
                 "document": document
             },
             headers={
-                "Authorization": "Bearer test-internal-token"
+                "Authorization": "Bearer test-internal-token",
+                "X-User-ID": document["user_id"]
             },
             timeout=10
         )

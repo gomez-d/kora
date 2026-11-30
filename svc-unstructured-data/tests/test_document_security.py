@@ -32,7 +32,7 @@ class DocumentSecurityTests(APISimpleTestCase):
         response = self.client.post(
             "/api/documents/",
             payload,
-            format="json"
+            format="json",
         )
 
         self.assertEqual(
@@ -64,16 +64,13 @@ class DocumentSecurityTests(APISimpleTestCase):
         from bson import ObjectId
 
         document = {
-            "request_id": "test-authenticated-request",
+            "request_id": "a0c40f9e-6226-46f7-9d68-83f56974b264",
             "user_id": "00588cb3-1587-4b44-bd6d-a1ff7f722aec",
             "processing_type": "llm_recommendation",
             "model": "test-model",
-            "status": "completed",
+            "status": "pending",
             "input_context": {
                 "source": "text"
-            },
-            "recommendation": {
-                "content": "Test recommendation"
             },
             "metadata": {
                 "service": "svc-ai"
@@ -91,7 +88,8 @@ class DocumentSecurityTests(APISimpleTestCase):
                 "document": document
             },
             format="json",
-            HTTP_AUTHORIZATION="Bearer test-internal-token"
+            HTTP_AUTHORIZATION="Bearer test-internal-token",
+            HTTP_X_USER_ID=str(document["user_id"])
         )
 
         self.assertEqual(
@@ -131,7 +129,8 @@ class DocumentSecurityTests(APISimpleTestCase):
             "/api/documents/",
             payload,
             format="json",
-            HTTP_AUTHORIZATION="Bearer invalid-token"
+            HTTP_AUTHORIZATION="Bearer invalid-token",
+            HTTP_X_USER_ID="00588cb3-1587-4b44-bd6d-a1ff7f722aec"
         )
 
         self.assertEqual(

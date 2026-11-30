@@ -50,6 +50,9 @@ class UnstructuredDataClient:
             "Authorization": f"Bearer {internal_token}"
         }
 
+        if document_type in ("ai_recommendations", "ml_results"):
+            headers["X-User-ID"] = str(document.get("user_id", ""))
+
         # Preserve the document contract defined for HU-046.
         payload = {
             "document_type": document_type,

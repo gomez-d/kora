@@ -95,6 +95,66 @@ class DocumentCreateView(APIView):
         document_type = serializer.validated_data['document_type']
         document = serializer.validated_data['document']
 
+        # Require all new AI documents to follow the processing lifecycle.
+        if document_type in ('ai_recommendations', 'ml_results'):
+            if 'request_id' not in document:
+                return Response(
+                    {
+                        "success": False,
+                        "message": 'A request identifier is required.'
+                    },
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            if document.get('status') != 'pending':
+                return Response(
+                    {
+                        'success': False,
+                        'message': (
+                            'New AI processing requests must start '
+                            'with pending status.'
+                        )
+                    },
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+        # Verify that the document belongs to the forwarded user.
+        if document_type in ('ai_recommendations', 'ml_results'):
+            header_user_id = request.headers.get('X-User-ID')
+
+            if not header_user_id:
+                return Response(
+                    {
+                        'success': False,
+                        'message': 'Authenticated user identifier is required.'
+                    },
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            uuid_field = serializers.UUIDField()
+
+            try:
+                authenticated_user_id = uuid_field.run_validation(
+                    header_user_id
+                )
+            except serializers.ValidationError:
+                return Response(
+                    {
+                        'success': False,
+                        'message': 'Invalid authenticated user identifier.'
+                    },
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            if document['user_id'] != authenticated_user_id:
+                return Response(
+                    {
+                        'success': False,
+                        'message': 'Document ownership does not match the authenticated user.'
+                    },
+                    status=status.HTTP_403_FORBIDDEN
+                )
+
         # Add the default date field depending on the document type.
         if document_type in ['ai_recommendations', 'ml_results']:
             document.setdefault(
@@ -705,6 +765,28 @@ class AIResultStatusUpdateView(APIView):
             if document_type == "ai_recommendations"
             else "result"
         )
+
+        # Restrict update attributes according to the processing state.
+        allowed_fields = {"document_type", "status"}
+
+        if new_status == "completed":
+            allowed_fields.add(result_field)
+
+        # Reject attributes outside the status update contract.
+        unexpected_fields = set(request.data) - allowed_fields
+
+        if unexpected_fields:
+            return Response(
+                {
+                    "success": False,
+                    "message": "Vadalidation error.",
+                    "errors": {
+                        field: ["This field is not allowed."]
+                        for field in sorted(unexpected_fields)
+                    }
+                },
+                status=status.HTTP_400_BAD_REQUEST
+            )
 
         update_fields = {
             "status": new_status,
