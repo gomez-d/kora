@@ -33,6 +33,35 @@ class AIService:
             document
         )
 
+
+    def get_results(self, request_id: str, user_id: str) -> dict:
+        """
+        Retrieve stored AI results associated with an authenticated user.
+
+        Delegate document retrieval and ownership filtering to the
+        Unstructured Data microservice.
+        """
+
+        # Reject invalid user identifiers before requesting stored results.
+        if not self.is_valid_user_id(user_id):
+            return {
+                "success": False,
+                "error": "invalid_user_id"
+            }
+
+        # Validate the required processing request identifier.
+        if not isinstance(request_id, str) or not request_id.strip():
+            return {
+                "success": False,
+                "error": "invalid_request_id"
+            }
+
+        # Delegate retrieval to the Unstructured Data microservice.
+        return self.unstructured_data_client.get_results(
+            request_id=request_id,
+            user_id=str(UUID(user_id))
+        )
+    
     @staticmethod
     def is_valid_user_id(user_id: str | None) -> bool:
         """

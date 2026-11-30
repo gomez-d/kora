@@ -46,3 +46,48 @@ def process_ai(
         request.prompt,
         user_id=authenticated_user_id
     )
+
+
+@router.get("/results/{request_id}")
+def get_ai_results(
+    request_id: str,
+    authenticated_user_id: str = Depends(validate_internal_request)
+):
+    """
+    Retrieve stored AI results for the authenticated user.
+
+    The user identifier is obtained exclusively from the
+    validated internal Gateway request.
+    """
+
+    # Delegate retrieval using the authenticated user identifier.
+    result = ai_service.get_results(
+        request_id=request_id,
+        user_id=authenticated_user_id
+    )
+
+    if not result.get("success"):
+        error = result.get("error")
+        status_code = result.get("status_code")
+
+        # Do not reveal whether a request belongs to another user.
+        if status_code == 404:
+            raise HTTPException(
+                status_code=404,
+                detail="AI results not found."
+            )
+
+        if error == "invalid_request_id":
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid request identifier."
+            )
+
+        # Avoid exposing internal communication errors.
+        raise HTTPException(
+            status_code=503,
+            detail="AI results are temporarily unavailable."
+        )
+
+    # Return only the validated results from the data service.
+    return result["data"]

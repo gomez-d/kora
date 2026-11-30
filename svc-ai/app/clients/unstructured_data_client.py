@@ -35,6 +35,21 @@ class UnstructuredDataClient:
 
         url = f"{self.base_url}/api/documents/"
 
+        # Require internal authentication before storing AI results.
+        internal_token = os.getenv("UNSTRUCTURED_DATA_SERVICE_TOKEN", "")
+
+        if not internal_token:
+            logger.warning("Unstructured Data authentication is not configured.")
+            return {
+                "success": False,
+                "error": "authentication_not_configured"
+            }
+
+        # Authenticate the AI service when creating documents.
+        headers = {
+            "Authorization": f"Bearer {internal_token}"
+        }
+
         # Preserve the document contract defined for HU-046.
         payload = {
             "document_type": document_type,
@@ -43,7 +58,9 @@ class UnstructuredDataClient:
 
         try:
             response = httpx.post(
-                url, json=payload,
+                url, 
+                json=payload,
+                headers=headers,
                 timeout=self.timeout
             )
 
@@ -112,6 +129,123 @@ class UnstructuredDataClient:
 
         except httpx.TimeoutException:
             logger.warning("AI document delivery timed out.")
+            return {
+                "success": False,
+                "error": "timeout"
+            }
+
+        except httpx.RequestError:
+            logger.warning("Unstructured Data service is unavailable.")
+            return {
+                "success": False,
+                "error": "communication_error"
+            }
+
+    
+    def get_results(self, request_id: str, user_id: str) -> dict:
+        """
+        Retrieve stored AI results for an authenticated user
+        and a specific processing request.
+        """
+
+        # Validate the required service configuration.
+        if not self.base_url:
+            logger.warning("Unstructured Data service URL is not configured.")
+            return {
+                "success": False,
+                "error": "service_not_configured"
+            }
+
+        internal_token = os.getenv("UNSTRUCTURED_DATA_SERVICE_TOKEN", "")
+
+        if not internal_token:
+            logger.warning("Unstructured Data authentication is not configured.")
+            return {
+                "success": False,
+                "error": "authentication_not_configured"
+            }
+
+        url = f"{self.base_url}/api/documents/ai-results/{request_id}/"
+
+        # Forward only the authenticated user identifier.
+        headers = {
+            "Authorization": f"Bearer {internal_token}",
+            "X-User-ID": user_id
+        }
+
+        try:
+            response = httpx.get(
+                url,
+                headers=headers,
+                timeout=self.timeout
+            )
+
+            # Preserve the HTTP status for controlled error handling.
+            if not response.is_success:
+                logger.warning(
+                    "AI result retrieval failed. HTTP status: %s.",
+                    response.status_code
+                )
+                return {
+                    "success": False,
+                    "error": "invalid_response",
+                    "status_code": response.status_code
+                }
+
+            try:
+                response_data = response.json()
+            except ValueError:
+                return {
+                    "success": False,
+                    "error": "invalid_json_response"
+                }
+
+            # Validate the response before accepting retrieved results.
+            if (
+                not isinstance(response_data, dict)
+                or response_data.get("success") is not True
+                or not isinstance(response_data.get("data"), dict)
+            ):
+                return {
+                    "success": False,
+                    "error": "invalid_result_response",
+                    "status_code": response.status_code
+                }
+
+            # Verify that the response belongs to the requested operation.
+            result_data = response_data["data"]
+
+            recommendations = result_data.get("ai_recommendations")
+            ml_results = result_data.get("ml_results")
+
+            if (
+                response.status_code != 200
+                or result_data.get("request_id") != request_id
+                or not isinstance(recommendations, list)
+                or not isinstance(ml_results, list)
+                or not recommendations + ml_results
+                or any(
+                    not isinstance(document, dict)
+                    or document.get("request_id") != request_id
+                    or str(document.get("user_id")) != user_id
+                    for document in recommendations + ml_results
+                )
+            ):
+                logger.warning("AI result response validation failed.")
+                return {
+                    "success": False,
+                    "error": "invalid_result_response",
+                    "status_code": response.status_code
+                }
+
+            return {
+                "success": True,
+                "status_code": response.status_code,
+                "data": response_data
+            }
+
+        except httpx.TimeoutException:
+            logger.warning("AI result retrieval timed out.")
             return {
                 "success": False,
                 "error": "timeout"

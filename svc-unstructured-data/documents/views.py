@@ -25,6 +25,21 @@ COLLECTIONS = {
     'logs': logs_collection
 }
 
+def is_authenticated_internal_service(request):
+    """
+    Validate the shared token used for internal service requests.
+    """
+
+    expected_token = settings.UNSTRUCTURED_DATA_SERVICE_TOKEN
+
+    if not expected_token:
+        return False
+
+    auth_header = request.headers.get('Authorization', '')
+    expected_header = f'Bearer {expected_token}'
+
+    return secrets.compare_digest(auth_header, expected_header)
+
 def serialize_document(document):
     """
     Convert MongoDB-specific values into JSON-compatible values.
@@ -45,6 +60,23 @@ class DocumentCreateView(APIView):
     """
 
     def post(self, request):
+
+        # Authenticate internal services before validating AI result content.
+        requested_document_type = (
+            request.data.get('document_type')
+            if isinstance(request.data, dict)
+            else None
+        )
+
+        if requested_document_type in ('ai_recommendations', 'ml_results'):
+            if not is_authenticated_internal_service(request):
+                return Response(
+                    {
+                        'success': False,
+                        'message': 'Internal service authentication is required.'
+                    },
+                    status=status.HTTP_401_UNAUTHORIZED
+                )
 
         # Validate the basic request structure.
         serializer = FlexibleDocumentSerializer(data=request.data)
@@ -108,6 +140,17 @@ class DocumentListView(APIView):
     """
 
     def get(self, request, document_type):
+        # Prevent unrestricted listing of user-associated AI results.
+        if document_type in ('ai_recommendations', 'ml_results'):
+            return Response(
+                {
+                    'success': False,
+                    'message': 'Direct access to AI results is not allowed.'
+                },
+                status=status.HTTP_403_FORBIDDEN
+            )
+
+
         # Validate that the requested document type is supported.
         if document_type not in COLLECTIONS:
             return Response(
@@ -148,6 +191,16 @@ class DocumentDetailView(APIView):
     API endpoint used to retrieve a specific MongoDB document by its ID.
     """
     def get(self, request, document_type, document_id):
+        # Prevent direct retrieval of user-associated AI results.
+        if document_type in ('ai_recommendations', 'ml_results'):
+            return Response(
+                {
+                    'success': False,
+                    'message': 'Direct access to AI results is not allowed.'
+                },
+                status=status.HTTP_403_FORBIDDEN
+            )
+
         # Validate that the requested document type is supported.
         if document_type not in COLLECTIONS:
             return Response(
@@ -205,6 +258,17 @@ class DocumentDetailView(APIView):
         """
         Partially update an existing MongoDB document.
         """
+
+        # Prevent unauthorized deletion of stored AI results.
+        if document_type in ('ai_recommendations', 'ml_results'):
+            return Response(
+                {
+                    'success': False,
+                    'message': 'Direct modification of AI results is not allowed.'
+                },
+                status=status.HTTP_403_FORBIDDEN
+            )
+
         # Validate that the requested document type is supported.
         if document_type not in COLLECTIONS:
             return Response(
@@ -318,6 +382,16 @@ class DocumentDetailView(APIView):
         """
         Delete an existing MongoDB document by its ID.
         """
+
+        # Prevent unauthorized deletion of stored AI results.
+        if document_type in ('ai_recommendations', 'ml_results'):
+            return Response(
+                {
+                    'success': False,
+                    'message': 'Direct deletion of AI results is not allowed.'
+                },
+                status=status.HTTP_403_FORBIDDEN
+            )
 
         # Validate that the requested document type is supported.
         if document_type not in COLLECTIONS:
@@ -444,4 +518,97 @@ class IdentityEventView(APIView):
                 },
             },
             status=status.HTTP_201_CREATED,
+        )
+
+
+class AIResultQueryView(APIView):
+    """
+    Retrieve AI results associated with an authenticated user
+    and a specific processing request.
+    """
+
+    def get(self, request, request_id):
+        # Authenticate the calling microservice.
+        if not is_authenticated_internal_service(request):
+            return Response(
+                {
+                    'success': False,
+                    'message': 'Unauthorized service request.'
+                },
+                status=status.HTTP_401_UNAUTHORIZED
+            )
+
+        # Read the user identifier forwarded by the trusted service.
+        user_id = request.headers.get('X-User-ID')
+
+        if not user_id:
+            return Response(
+                {
+                    'success': False,
+                    'message': 'Authenticated user identifier is required.'
+                },
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        # Validate and normalize the user identifier.
+        uuid_field = serializers.UUIDField()
+
+        try:
+            validated_user_id = uuid_field.run_validation(user_id)
+        except serializers.ValidationError:
+            return Response(
+                {
+                    'success': False,
+                    'message': 'Invalid authenticated user identifier.'
+                },
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        # Restrict the database query to the request and its owner.
+        query_filter = {
+            'request_id': request_id,
+            'user_id': validated_user_id
+        }
+
+        try:
+            recommendations = [
+                serialize_document(document)
+                for document in ai_recommendations_collection.find(query_filter)
+            ]
+
+            ml_results = [
+                serialize_document(document)
+                for document in ml_results_collection.find(query_filter)
+            ]
+
+        except PyMongoError:
+            return Response(
+                {
+                    'success': False,
+                    'message': 'Database query error.'
+                },
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+        # Do not reveal whether a request belongs to another user.
+        if not recommendations and not ml_results:
+            return Response(
+                {
+                    'success': False,
+                    'message': 'AI results not found.'
+                },
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        return Response(
+            {
+                'success': True,
+                'message': 'AI results retrieved successfully.',
+                'data': {
+                    'request_id': request_id,
+                    'ai_recommendations': recommendations,
+                    'ml_results': ml_results
+                }
+            },
+            status=status.HTTP_200_OK
         )
