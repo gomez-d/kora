@@ -14,6 +14,7 @@ from documents.serializers import (
     FlexibleDocumentUpdateSerializer,
     IdentityEventSerializer
 )
+from pymongo import ReturnDocument
 from pymongo.errors import PyMongoError
 from bson import ObjectId
 from bson.errors import InvalidId
@@ -608,6 +609,194 @@ class AIResultQueryView(APIView):
                     'request_id': request_id,
                     'ai_recommendations': recommendations,
                     'ml_results': ml_results
+                }
+            },
+            status=status.HTTP_200_OK
+        )
+
+
+class AIResultStatusUpdateView(APIView):
+    """
+    Update the processing status of an authenticated AI request.
+    """
+
+    ALLOWED_TRANSITIONS = {
+        "pending": {"processing"},
+        "processing": {"completed", "failed"},
+        "completed": set(),
+        "failed": set(),
+    }
+
+    def patch(self, request, request_id):
+        """
+        Update an AI result status while preserving request ownership.
+        """
+
+        # Require internal service authentication.
+        if not is_authenticated_internal_service(request):
+            return Response(
+                {
+                    "success": False,
+                    "message": "Internal service authentication is required."
+                },
+                status=status.HTTP_401_UNAUTHORIZED
+            )
+
+        # Validate the authenticated user identifier.
+        uuid_field = serializers.UUIDField()
+
+        try:
+            user_id = uuid_field.run_validation(
+                request.headers.get("X-User-ID")
+            )
+        except serializers.ValidationError:
+            return Response(
+                {
+                    "success": False,
+                    "message": "Invalid user identifier."
+                },
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        # Validate the status update payload.
+        if not isinstance(request.data, dict):
+            return Response(
+                {
+                    "success": False,
+                    "message": "Invalid request body."
+                },
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        document_type = request.data.get("document_type")
+        new_status = request.data.get("status")
+
+        if document_type not in ("ai_recommendations", "ml_results"):
+            return Response(
+                {
+                    "success": False,
+                    "message": "Invalid AI document type."
+                },
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        if (
+            not isinstance(new_status, str)
+            or new_status not in self.ALLOWED_TRANSITIONS
+        ):
+            return Response(
+                {
+                    "success": False,
+                    "message": "Invalid processing status."
+                },
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        # Determine which previous states allow this transition.
+        previous_states = [
+            current_status
+            for current_status, allowed in self.ALLOWED_TRANSITIONS.items()
+            if new_status in allowed
+        ]
+
+        # Require a generated result when completing a request.
+        result_field = (
+            "recommendation"
+            if document_type == "ai_recommendations"
+            else "result"
+        )
+
+        update_fields = {
+            "status": new_status,
+            "updated_at": datetime.now(timezone.utc)
+        }
+
+        if new_status == "completed":
+            generated_result = request.data.get(result_field)
+
+            if document_type == "ai_recommendations":
+                valid_result = isinstance(
+                    generated_result,
+                    (str, dict)
+                )
+            else:
+                valid_result = isinstance(
+                    generated_result,
+                    dict
+                )
+
+            if not valid_result:
+                return Response(
+                    {
+                        "success": False,
+                        "message": (
+                            f"A valid {result_field} is required "
+                            "to complete proccesing."
+                        )
+                    },
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            update_fields[result_field] = generated_result
+
+        collection = COLLECTIONS[document_type]
+
+        # Preserve both request identity and document ownership.
+        query_filter = {
+            "request_id": request_id,
+            "user_id": user_id
+        }
+
+        try:
+            # Atomically update only documents in an allowed previous state.
+            updated_document = collection.find_one_and_update(
+                {
+                    **query_filter,
+                    "status": {"$in": previous_states}
+                },
+                {
+                    "$set": update_fields
+                },
+                return_document=ReturnDocument.AFTER
+            )
+
+            if updated_document is None:
+                existing_document = collection.find_one(query_filter)
+
+                if existing_document is None:
+                    return Response(
+                        {
+                            "success": False,
+                            "message": "AI result not found."
+                        },
+                        status=status.HTTP_404_NOT_FOUND
+                    )
+
+                return Response(
+                    {
+                        "success": False,
+                        "message": "Invalid processing status transition."
+                    },
+                    status=status.HTTP_409_CONFLICT
+                )
+
+        except PyMongoError:
+            return Response(
+                {
+                    "success": False,
+                    "message": "Database persistence error."
+                },
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+        return Response(
+            {
+                "success": True,
+                "message": "Processing status updated successfully.",
+                "data": {
+                    "request_id": request_id,
+                    "document_type": document_type,
+                    "status": updated_document["status"]
                 }
             },
             status=status.HTTP_200_OK

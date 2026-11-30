@@ -64,6 +64,18 @@ class FlexibleDocumentSerializer(serializers.Serializer):
             ],
         }
 
+        # Allow processing documents to exist before a result is generated.
+        processing_status = document.get('status')
+        if (
+            document_type in ['ai_recommendations', 'ml_results']
+            and processing_status in ['pending', 'processing', 'failed']
+        ):
+            required_fields[document_type] = [
+                field
+                for field in required_fields[document_type]
+                if field not in ['recommendation', 'result']
+            ]
+
         # Validate required fields for the selected document type.
         missing_fields = [
             field
@@ -132,13 +144,19 @@ class FlexibleDocumentSerializer(serializers.Serializer):
                     errors[field] = ['Must be a string.']
 
         if document_type == 'ai_recommendations':
-            if not isinstance(document['recommendation'], (str, dict)):
+            if (
+                'recommendation' in document
+                and not isinstance(document['recommendation'], (str, dict))
+            ):
                 errors['recommendation'] = [
                     'Must be a string or an object.'
                 ]
 
         if document_type == 'ml_results':
-            if not isinstance(document['result'], dict):
+            if (
+                'result' in document
+                and not isinstance(document['result'], dict)
+            ):
                 errors['result'] = ['Must be an object.']
 
         if document_type == 'logs':

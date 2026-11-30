@@ -257,3 +257,100 @@ class UnstructuredDataClient:
                 "success": False,
                 "error": "communication_error"
             }
+
+    
+    def update_processing_status(self, request_id: str, user_id: str, document_type: str, new_status: str, generated_result: dict | str | None = None) -> dict:
+        """
+        Update the processing status of a stored AI request.
+        """
+
+        if not self.base_url:
+            return {
+                "success": False,
+                "error": "service_not_configured"
+            }
+
+        internal_token = os.getenv("UNSTRUCTURED_DATA_SERVICE_TOKEN", "")
+
+        if not internal_token:
+            return {
+                "success": False,
+                "error": "authentication_not_configured"
+            }
+
+        url = f"{self.base_url}/api/documents/ai-results/{request_id}/status/"
+
+        headers = {
+            "Authorization": f"Bearer {internal_token}",
+            "X-User-ID": user_id
+        }
+
+        payload = {
+            "document_type": document_type,
+            "status": new_status
+        }
+
+        # Include the generated result when completing the request.
+        if new_status == "completed" and generated_result is not None:
+            result_field = (
+                "recommendation"
+                if document_type == "ai_recommendations"
+                else "result"
+            )
+
+            payload[result_field] = generated_result
+
+        try:
+            response = httpx.patch(
+                url,
+                json=payload,
+                headers=headers,
+                timeout=self.timeout
+            )
+
+            if not response.is_success:
+                return {
+                    "success": False,
+                    "error": "status_update_failed",
+                    "status_code": response.status_code
+                }
+
+            response_data = response.json()
+
+            if (
+                not isinstance(response_data, dict)
+                or response_data.get("success") is not True
+                or not isinstance(response_data.get("data"), dict)
+                or response_data["data"].get("request_id") != request_id
+                or response_data["data"].get("document_type") != document_type
+                or response_data["data"].get("status") != new_status
+            ):
+                return {
+                    "success": False,
+                    "error": "invalid_status_response"
+                }
+
+            return {
+                "success": True,
+                "status_code": response.status_code,
+                "data": response_data
+            }
+
+        except httpx.TimeoutException:
+            return {
+                "success": False,
+                "error": "timeout"
+            }
+
+        except httpx.RequestError:
+            return {
+                "success": False,
+                "error": "communication_error"
+            }
+
+        except ValueError:
+            return {
+                "success": False,
+                "error": "invalid_json_response"
+            }
+
