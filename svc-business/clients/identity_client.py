@@ -2,14 +2,21 @@ import requests
 from django.conf import settings
 
 
-def user_exists(user_id):
+def user_exists(user_id, authorization=None):
     url = (
         f"{settings.IDENTITY_SERVICE_URL}"
-        f"/api/users/users/{user_id}"
+        f"/api/users/users/{user_id}/"
     )
 
+    if not authorization:
+        return None
+
     try:
-        response = requests.get(url, timeout=5)
+        response = requests.get(
+            url,
+            headers={"Authorization": authorization},
+            timeout=5
+        )
     except requests.RequestException:
         return None
 
