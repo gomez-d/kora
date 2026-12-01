@@ -1,54 +1,54 @@
-# HU-044 — Pruebas manuales del chat LLM asíncrono
+# HU-044 — Manual Testing: Asynchronous LLM Chat
 
-## Objetivo
+## Objective
 
-Verificar que el chat de Kora AI utiliza el flujo asíncrono:
+Verify that the Kora AI chat uses the asynchronous processing flow:
 
-`Frontend → API Gateway → svc-business (POST /nutrition/ai/recommendations/) → Redis → svc-ai → Redis (estado) → Frontend (polling)`
+`Frontend → API Gateway → svc-business (POST /nutrition/ai/recommendations/) → Redis → svc-ai → Redis (status) → Frontend (polling)`
 
-y que la conversación y el disclaimer se conservan.
+Also verify that conversation context and the medical disclaimer are preserved.
 
-## Precondiciones
+## Prerequisites
 
-- Usuario autenticado con JWT válido.
-- Redis en ejecución.
-- Worker de `svc-ai` consumiendo el stream de solicitudes.
-- API Gateway enrutando `/api/business/` hacia negocio.
-- (Opcional) Perfil nutricional guardado en `sessionStorage` o `localStorage` como `kora_nutritional_profile` para probar contexto.
+- Authenticated user with a valid JWT.
+- Redis running.
+- `svc-ai` worker consuming the request stream.
+- API Gateway routing `/api/business/` to the business service.
+- (Optional) Nutritional profile stored in `sessionStorage` or `localStorage` as `kora_nutritional_profile` to test user context.
 
-## Casos de prueba
+## Test Cases
 
-### 1. Solicitud aceptada
+### 1. Accepted Request
 
-1. Abrir el panel de chat (botón "Habla con Kora AI").
-2. Enviar un mensaje válido, por ejemplo: `¿Qué desayuno saludable me recomiendas?`.
-3. Esperado: aparece el mensaje de carga "Pensando…".
-4. En Network: `POST /api/business/nutrition/ai/recommendations/` responde **202** con `request_id` y `status: processing`.
+1. Open the chat panel (button "Talk to Kora AI").
+2. Send a valid message, for example: `What healthy breakfast would you recommend?`.
+3. Expected: the loading message "Thinking..." is displayed.
+4. In Network: `POST /api/business/nutrition/ai/recommendations/` returns **202** with `request_id` and `status: processing`.
 
-### 2. Procesamiento pendiente y polling
+### 2. Pending Processing and Polling
 
-1. Tras el 202, el frontend consulta periódicamente `GET /api/business/nutrition/ai-requests/{request_id}/status/`.
-2. Mientras el estado sea `processing`, el texto de carga se actualiza con los segundos transcurridos.
-3. Esperado: no se mantiene abierta una petición HTTP síncrona larga hacia `/ai/process`.
+1. After receiving the 202 response, the frontend periodically sends requests to `GET /api/business/nutrition/ai-requests/{request_id}/status/`.
+2. While the status is `processing`, the loading message updates with the elapsed time in seconds.
+3. Expected: no long-running synchronous HTTP request remains open to `/ai/process`.
 
-### 3. Respuesta recibida
+### 3. Response Received
 
-1. Cuando el worker termina, el estado pasa a `completed` y `result` contiene la respuesta del LLM.
-2. Esperado:
-   - Se elimina el mensaje de carga.
-   - Se muestra la respuesta del bot.
-   - Se muestra el disclaimer de que no constituye diagnóstico médico.
-   - Si la respuesta incluye `conversation_id`, se guarda en `sessionStorage` (`kora_llm_conversation_id`).
+1. When the worker finishes, the status changes to `completed` and `result` contains the LLM response.
+2. Expected:
+   - The loading message is removed.
+   - The bot response is displayed.
+   - The medical disclaimer stating that the information does not constitute a medical diagnosis is displayed.
+   - If the response includes `conversation_id`, it is stored in `sessionStorage` (`kora_llm_conversation_id`).
 
-### 4. Conversación conservada
+### 4. Conversation Persistence
 
-1. Enviar un segundo mensaje en el mismo panel.
-2. Esperado: el body del `POST` incluye el `conversation_id` previo.
-3. La respuesta del LLM puede referirse al contexto de la conversación anterior.
+1. Send a second message in the same chat panel.
+2. Expected: the `POST` request body includes the previous `conversation_id`.
+3. The LLM response may reference the context of the previous conversation.
 
-### 5. Contexto nutricional
+### 5. Nutritional Context
 
-1. Guardar un perfil de ejemplo en storage:
+1. Store an example profile in the browser storage:
 
 ```js
 sessionStorage.setItem("kora_nutritional_profile", JSON.stringify({
@@ -61,32 +61,32 @@ sessionStorage.setItem("kora_nutritional_profile", JSON.stringify({
 }));
 ```
 
-2. Enviar un mensaje.
-3. Esperado: el body incluye `user_context` con campos permitidos (sin campos arbitrarios).
+2. Send a message.
+3. Expected: the request body includes `user_context` with the permitted fields and no arbitrary fields.
 
-### 6. Error del proveedor o fallo del worker
+### 6. Provider Error or Worker Failure
 
-1. Simular un fallo (por ejemplo API key inválida, o worker detenido hasta el timeout).
-2. Esperado:
-   - Estado `failed` o timeout del polling.
-   - Mensaje de error visible en el chat (no se cuelga indefinidamente).
-   - El formulario de chat se rehabilita.
+1. Simulate a failure (for example, an invalid API key or a stopped worker until the timeout is reached).
+2. Expected:
+   - The status changes to `failed` or the polling timeout is reached.
+   - An error message is displayed in the chat.
+   - The chat form becomes available again.
 
-### 7. Prompt vacío
+### 7. Empty Prompt
 
-1. Intentar enviar un mensaje vacío (si la interfaz lo permite).
-2. Esperado: el backend responde 400 `prompt_required` si llega una petición sin prompt válido.
+1. Attempt to send an empty message, if the interface allows it.
+2. Expected: the backend returns HTTP 400 with `prompt_required` if a request without a valid prompt is received.
 
-### 8. Disclaimer obligatorio
+### 8. Mandatory Disclaimer
 
-1. En una respuesta exitosa, verificar que siempre se muestre un texto del tipo: "Esta información no constituye un diagnóstico médico…".
+1. Verify that every successful response displays a disclaimer similar to: "This information does not constitute a medical diagnosis..."
 
-## Checklist de aceptación HU-044
+## HU-044 Acceptance Checklist
 
-- [ ] El chat no usa `/ai/process` síncrono para recomendaciones.
-- [ ] Usa `POST /api/business/nutrition/ai/recommendations/`.
-- [ ] Hace polling de estado hasta `completed` o `failed`.
-- [ ] Conserva `conversation_id`.
-- [ ] Envía `user_context` cuando está disponible.
-- [ ] Muestra disclaimer médico.
-- [ ] Maneja errores y timeouts de forma visible.
+- [ ] The chat does not use the synchronous `/ai/process` endpoint for recommendations.
+- [ ] It uses `POST /api/business/nutrition/ai/recommendations/`.
+- [ ] It polls the request status until `completed` or `failed`.
+- [ ] It preserves `conversation_id`.
+- [ ] It sends `user_context` when available.
+- [ ] It displays the medical disclaimer.
+- [ ] It handles errors and timeouts visibly.
