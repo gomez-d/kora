@@ -63,7 +63,6 @@ class NutritionalProfile(models.Model):
         editable=False
     )
     user_id = models.UUIDField()
-    date_of_birth = models.DateField()
     sex = models.CharField(
         max_length=10,
         choices=SEX_CHOICES

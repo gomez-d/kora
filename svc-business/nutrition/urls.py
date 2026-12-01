@@ -8,6 +8,7 @@ from .views import (
     ConsumptionRecordView,
     NutritionalProfileDetailView,
     ConsumptionRecordDetailView,
+    NutritionalProgressView,
 )
 from .recognition import FoodRecognitionView
 
@@ -56,5 +57,10 @@ urlpatterns = [
         "food-recognition/",
         FoodRecognitionView.as_view(),
         name="food-recognition"
-    )
+    ),
+    path(
+        "nutritional-progress/",
+        NutritionalProgressView.as_view(),
+        name="nutritional-progress"
+    ),
 ]
