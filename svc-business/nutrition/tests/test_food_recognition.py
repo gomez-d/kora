@@ -14,7 +14,12 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 
 from django.core.files.uploadedfile import SimpleUploadedFile
+import json
+from unittest.mock import patch
+from uuid import uuid4
 
+from django.urls import reverse
+from rest_framework import status
 
 class FoodRecognitionTests(APITestCase):
 
@@ -201,3 +206,151 @@ class FoodRecognitionTests(APITestCase):
             list(Path(self.temp_dir.name).iterdir()),
             [],
         )
+
+    @patch("nutrition.recognition.redis_client.get")
+    def test_user_cannot_access_another_users_request_status(
+        self,
+        mock_get,
+    ):
+        request_id = str(uuid4())
+        another_user_id = str(uuid4())
+
+        mock_get.return_value = json.dumps({
+            "request_id": request_id,
+            "user_id": another_user_id,
+            "status": "completed",
+            "updated_at": "2026-11-30T10:00:00Z",
+            "result": {
+                "detections": [
+                    {"food": "Apple", "confidence": 0.95}
+                ]
+            },
+            "error": None,
+            
+        })
+
+        response = self.client.get(
+            reverse(
+                "ai-request-status",
+                kwargs={"request_id": request_id},
+            )
+        )
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+
+    @patch("nutrition.recognition.redis_client.setex")
+    @patch("nutrition.recognition.redis_client.get")
+    def test_user_cannot_confirm_another_users_food_recognition(
+        self,
+        mock_get,
+        mock_setex,
+    ):
+        request_id = str(uuid4())
+        another_user_id = str(uuid4())
+
+        mock_get.return_value = json.dumps({
+            "request_id": request_id,
+            "user_id": another_user_id,
+            "status": "completed",
+            "updated_at": "2026-11-30T10:00:00Z",
+            "result": {
+                "detections": [
+                    {"food": "Apple", "confidence": 0.95}
+                ]
+            },
+            "error": None,
+        })
+
+        response = self.client.post(
+            reverse(
+                "food-recognition-confirm",
+                kwargs={"request_id": request_id},
+            ),
+            {
+                "action": "confirm",
+                "confirmed_foods": [
+                    {"food": "Apple", "quantity": 2}
+                ],
+            },
+            format="json",
+        )
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+
+        mock_setex.assert_not_called()
+
+    @patch("nutrition.recognition.redis_client.get")
+    def test_user_can_access_own_request_status(
+        self,
+        mock_get,
+    ):
+        request_id = str(uuid4())
+
+        mock_get.return_value = json.dumps({
+            "request_id": request_id,
+            "user_id": self.user_id,
+            "status": "completed",
+            "updated_at": "2026-11-30T10:00:00Z",
+            "result": {
+                "detections": [
+                    {"food": "Apple", "confidence": 0.95}
+                ]
+            },
+            "error": None,
+        })
+
+        response = self.client.get(
+            reverse(
+                "ai-request-status",
+                kwargs={"request_id": request_id},
+            )
+        )
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_200_OK,
+        )
+
+    @patch("nutrition.recognition.redis_client.setex")
+    @patch("nutrition.recognition.redis_client.get")
+    def test_user_can_confirm_own_food_recognition(
+        self,
+        mock_get,
+        mock_setex,
+    ):
+        request_id = str(uuid4())
+
+        mock_get.return_value = json.dumps({
+            "request_id": request_id,
+            "user_id": self.user_id,
+            "status": "completed",
+            "updated_at": "2026-11-30T10:00:00Z",
+            "result": {
+                "detections": [
+                    {"food": "Apple", "confidence": 0.95}
+                ]
+            },
+            "error": None,
+        })
+
+        response = self.client.post(
+            reverse(
+                "food-recognition-confirm",
+                kwargs={"request_id": request_id},
+            ),
+            {"action": "confirm"},
+            format="json",
+        )
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_200_OK,
+        )
+
+        mock_setex.assert_called_once()
