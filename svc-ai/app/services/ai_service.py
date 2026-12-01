@@ -1,6 +1,11 @@
-from app.clients.llm_client import LLMClient
+"""
+Facade kept for the synchronous HTTP routes of the AI microservice.
+Vision remains unchanged. LLM path now delegates to the professional LLMService.
+"""
+
 from app.clients.vision_client import VisionClient
 from app.clients.unstructured_data_client import UnstructuredDataClient
+from app.services.llm_service import LLMService
 
 from uuid import UUID, uuid4
 from datetime import datetime, timezone
@@ -12,8 +17,8 @@ logger = logging.getLogger(__name__)
 
 class AIService:
     def __init__(self):
-        self.llm_client = LLMClient()
         self.vision_client = VisionClient()
+        self.llm_service = LLMService()
 
         # Initialize the client responsible for AI result persistence.
         self.unstructured_data_client = UnstructuredDataClient()
@@ -373,13 +378,13 @@ class AIService:
                         "Unexpected error updating failed LLM request"
                     )
 
+        if not result.get("success"):
             return {
                 "success": False,
                 "type": "llm",
                 "error": str(exc)
             }
-
-    
+          
     def process_vision(self, image, user_id: str | None = None):
         """
         Process an image and track its processing lifecycle.

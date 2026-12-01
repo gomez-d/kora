@@ -227,15 +227,25 @@
       const loadingEl = appendMessage("Pensando…", "loading");
 
       try {
+        let conversationId = null;
+        try {
+          conversationId = sessionStorage.getItem("kora_llm_conversation_id");
+        } catch (e) {}
+
+        const body = {
+          type: "llm",
+          prompt: prompt,
+        };
+        if (conversationId) {
+          body.conversation_id = conversationId;
+        }
+
         const response = await fetch("/ai/process", { 
           method: "POST",
           headers: {
             "Content-Type": "application/json",
           },
-          body: JSON.stringify({
-            type: "llm",
-            prompt: prompt,
-          }),
+          body: JSON.stringify(body),
         });
 
         if (!response.ok) {
@@ -255,7 +265,23 @@
           throw new Error(data.error || "El agente no pudo responder.");
         }
 
+        if (data.conversation_id) {
+          try {
+            sessionStorage.setItem("kora_llm_conversation_id", data.conversation_id);
+          } catch (e) {}
+        }
+
         appendMessage(data.response || "(sin respuesta)", "bot");
+        if (data.disclaimer) {
+          const disc = document.createElement("div");
+          disc.className = "kora-chat-msg kora-chat-msg--disclaimer";
+          disc.innerHTML = "<p style=\"font-size:11px;opacity:.75;margin:4px 0 0\">" +
+            (data.disclaimer || "") + "</p>";
+          if (messagesBox) {
+            messagesBox.appendChild(disc);
+            messagesBox.scrollTop = messagesBox.scrollHeight;
+          }
+        }
       } catch (err) {
         console.error("[kora-llm]", err);
         if (loadingEl && loadingEl.parentNode) {

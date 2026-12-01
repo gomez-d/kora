@@ -1,4 +1,5 @@
 from django.urls import path
+
 from .views import (
     HealthCheckView,
     NutritionalProfileView,
@@ -8,6 +9,12 @@ from .views import (
     ConsumptionRecordView,
     NutritionalProfileDetailView,
     ConsumptionRecordDetailView,
+)
+from .recognition import (
+    FoodRecognitionView,
+    AIRequestStatusView,
+    FoodRecognitionConfirmView,
+    LLMRecommendationAsyncView,
 )
 
 urlpatterns = [
@@ -50,5 +57,25 @@ urlpatterns = [
         "consumptions/<uuid:consumption_id>/",
         ConsumptionRecordDetailView.as_view(),
         name="consumption-detail"
+    ),
+    path(
+        "food-recognition/",
+        FoodRecognitionView.as_view(),
+        name="food-recognition"
+    ),
+    path(
+        "ai-requests/<str:request_id>/status/",
+        AIRequestStatusView.as_view(),
+        name="ai-request-status"
+    ),
+    path(
+        "food-recognition/<str:request_id>/confirm/",
+        FoodRecognitionConfirmView.as_view(),
+        name="food-recognition-confirm"
+    ),
+    path(
+        "ai/recommendations/",
+        LLMRecommendationAsyncView.as_view(),
+        name="llm-recommendation-async"
     ),
 ]

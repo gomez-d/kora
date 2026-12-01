@@ -31,7 +31,6 @@
                 return false;
             }
 
-            // Mostrar la página cuando la sesión es válida.
             document.documentElement.style.visibility = "visible";
 
             return true;

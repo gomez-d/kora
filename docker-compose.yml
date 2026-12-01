@@ -1,4 +1,4 @@
-﻿# Kora V2.0.0 â€” Docker Compose
+﻿# Kora V3.0.0 â€” Docker Compose
 
 services:
   # ---------------------------------------------------------------------------
@@ -97,6 +97,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+    volumes:
+      - ai_images:/tmp/kora-images
     restart: unless-stopped
 
   svc-unstructured-data:
@@ -124,6 +126,21 @@ services:
     depends_on:
       redis:
         condition: service_healthy
+    volumes:
+      - ai_images:/tmp/kora-images
+    restart: unless-stopped
+
+  svc-ai-worker:
+    build: ./svc-ai
+    command: ["python", "worker.py"]
+    env_file:
+      - ./svc-ai/.env
+      - ./svc-ai/.env.docker
+    depends_on:
+      redis:
+        condition: service_healthy
+    volumes:
+      - ai_images:/tmp/kora-images
     restart: unless-stopped
 
   # ---------------------------------------------------------------------------
@@ -155,3 +172,4 @@ volumes:
   postgres_data:
   mongo_data:
   redis_data:
+  ai_images:
