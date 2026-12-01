@@ -1,3 +1,4 @@
+import json
 import logging
 from pathlib import Path
 from uuid import uuid4
@@ -7,7 +8,7 @@ import redis
 from django.conf import settings
 
 from rest_framework import status
-from rest_framework.parsers import MultiPartParser, FormParser
+from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -15,6 +16,7 @@ from rest_framework.views import APIView
 from .permissions import HasSelfBusinessPermission
 from messaging.contracts import build_ai_processing_request
 from messaging.publisher import publish_event
+from clients.redis_client import redis_client
 
 
 logger = logging.getLogger(__name__)
@@ -24,6 +26,7 @@ class FoodRecognitionView(APIView):
     """
     Receives a food image and publishes an asynchronous
     recognition request through Redis Streams.
+    HU-041 / HU-042
     """
 
     parser_classes = [MultiPartParser, FormParser]
@@ -96,6 +99,23 @@ class FoodRecognitionView(APIView):
                 "image_reference": image_reference,
             },
         )
+        try:
+            redis_client.setex(
+                f"ai:status:{event['data']['request_id']}",
+                86400,
+                json.dumps(
+                    {
+                        "request_id": event["data"]["request_id"],
+                        "status": "processing",
+                        "updated_at": event["timestamp"],
+                        "result": None,
+                        "error": None,
+                    },
+                    ensure_ascii=False,
+                ),
+            )
+        except redis.RedisError:
+            logger.warning("Could not store initial status in Redis.")
 
         try:
             publish_event(event)
@@ -120,7 +140,352 @@ class FoodRecognitionView(APIView):
             {
                 "request_id": event["data"]["request_id"],
                 "status": "processing",
-                "message": "Food recognition request accepted.",
+                "message": "Food recognition request accepted. Poll the status endpoint for results.",
+            },
+            status=status.HTTP_202_ACCEPTED,
+        )
+
+
+class AIRequestStatusView(APIView):
+    """
+    Returns the current status of an asynchronous AI request.
+    Used by the Frontend to know when food recognition or LLM
+    processing has finished (HU-042).
+    """
+
+    permission_classes = [
+        IsAuthenticated,
+        HasSelfBusinessPermission,
+    ]
+
+    required_permissions = {
+        "GET": "food_recognition.create_self",
+    }
+
+    def get(self, request, request_id):
+        key = f"ai:status:{request_id}"
+
+        try:
+            raw = redis_client.get(key)
+        except redis.RedisError:
+            logger.exception("Redis error while reading AI status.")
+            return Response(
+                {
+                    "success": False,
+                    "code": "status_unavailable",
+                    "message": "Unable to retrieve request status.",
+                },
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        if raw is None:
+            return Response(
+                {
+                    "success": False,
+                    "code": "request_not_found",
+                    "message": "No status found for the given request_id.",
+                    "request_id": request_id,
+                },
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        try:
+            data = json.loads(raw)
+        except (TypeError, json.JSONDecodeError):
+            return Response(
+                {
+                    "success": False,
+                    "code": "invalid_status_payload",
+                    "message": "Stored status is corrupted.",
+                },
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+        return Response(
+            {
+                "success": True,
+                "request_id": data.get("request_id", request_id),
+                "status": data.get("status", "unknown"),
+                "updated_at": data.get("updated_at"),
+                "result": data.get("result"),
+                "error": data.get("error"),
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class FoodRecognitionConfirmView(APIView):
+    """
+    Allows the user to confirm, modify or reject foods identified by AI.
+    Only confirmed detections may be used later to create a consumption record
+    (HU-045).
+    """
+
+    parser_classes = [JSONParser]
+    permission_classes = [
+        IsAuthenticated,
+        HasSelfBusinessPermission,
+    ]
+
+    required_permissions = {
+        "POST": "food_recognition.create_self",
+    }
+
+    def post(self, request, request_id):
+        key = f"ai:status:{request_id}"
+
+        try:
+            raw = redis_client.get(key)
+        except redis.RedisError:
+            return Response(
+                {
+                    "success": False,
+                    "code": "status_unavailable",
+                    "message": "Unable to retrieve request status.",
+                },
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        if raw is None:
+            return Response(
+                {
+                    "success": False,
+                    "code": "request_not_found",
+                    "message": "No recognition result found for this request_id.",
+                },
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        try:
+            data = json.loads(raw)
+        except (TypeError, json.JSONDecodeError):
+            return Response(
+                {
+                    "success": False,
+                    "code": "invalid_status_payload",
+                    "message": "Stored status is corrupted.",
+                },
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+        if data.get("status") != "completed":
+            return Response(
+                {
+                    "success": False,
+                    "code": "not_ready",
+                    "message": "Recognition is not completed yet.",
+                    "current_status": data.get("status"),
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        result = data.get("result") or {}
+        if not isinstance(result, dict):
+            return Response(
+                {
+                    "success": False,
+                    "code": "invalid_result",
+                    "message": "Stored result is invalid.",
+                },
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+        action = request.data.get("action", "confirm")
+        confirmed_foods = request.data.get("confirmed_foods")
+
+        if action == "reject":
+            result["confirmed"] = False
+            result["confirmed_foods"] = []
+            result["user_action"] = "rejected"
+        elif action == "confirm":
+            if confirmed_foods is None:
+                confirmed_foods = result.get("detections", [])
+            if not isinstance(confirmed_foods, list):
+                return Response(
+                    {
+                        "success": False,
+                        "code": "invalid_confirmed_foods",
+                        "message": "confirmed_foods must be a list.",
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            result["confirmed"] = True
+            result["confirmed_foods"] = confirmed_foods
+            result["user_action"] = "confirmed"
+        else:
+            return Response(
+                {
+                    "success": False,
+                    "code": "invalid_action",
+                    "message": "action must be 'confirm' or 'reject'.",
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        data["result"] = result
+        data["updated_at"] = data.get("updated_at")  # keep original or refresh
+
+        try:
+            redis_client.setex(
+                key,
+                86400,
+                json.dumps(data, ensure_ascii=False),
+            )
+        except redis.RedisError:
+            logger.exception("Unable to update confirmation status.")
+            return Response(
+                {
+                    "success": False,
+                    "code": "status_update_failed",
+                    "message": "Unable to store confirmation.",
+                },
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        return Response(
+            {
+                "success": True,
+                "request_id": request_id,
+                "action": action,
+                "confirmed": result.get("confirmed", False),
+                "confirmed_foods": result.get("confirmed_foods", []),
+                "message": (
+                    "Foods confirmed. You may now register consumption "
+                    "using only the confirmed items."
+                    if result.get("confirmed")
+                    else "Recognition result rejected."
+                ),
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class LLMRecommendationAsyncView(APIView):
+    """
+    Publishes an asynchronous LLM conversational / recommendation request (HU-044).
+
+    Body (JSON):
+    {
+      "prompt": "string (required)",
+      "conversation_id": "optional uuid/string – reuses memory",
+      "user_context": {
+        "sex": "...",
+        "age": 28,
+        "weight_kg": 70,
+        "height_cm": 170,
+        "activity_level": "moderate",
+        "goal": "maintain",
+        "dietary_restrictions": ["lactose-free"],
+        "notes": "optional free text"
+      },
+      "history": [ {"role": "user"|"assistant", "content": "..."} ],  # optional override
+      "clear_memory": false
+    }
+
+    Returns 202 + request_id. Poll status endpoint for the structured result.
+    """
+
+    parser_classes = [JSONParser]
+    permission_classes = [
+        IsAuthenticated,
+        HasSelfBusinessPermission,
+    ]
+
+    required_permissions = {
+        "POST": "food_recognition.create_self",  # reuse existing permission for now
+    }
+
+    def post(self, request):
+        prompt = request.data.get("prompt")
+
+        if not prompt or not isinstance(prompt, str) or not prompt.strip():
+            return Response(
+                {
+                    "success": False,
+                    "code": "prompt_required",
+                    "message": "A non-empty prompt is required.",
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        payload = {
+            "prompt": prompt.strip(),
+        }
+
+        conversation_id = request.data.get("conversation_id")
+        if conversation_id and isinstance(conversation_id, str) and conversation_id.strip():
+            payload["conversation_id"] = conversation_id.strip()
+
+        user_context = request.data.get("user_context")
+        if isinstance(user_context, dict):
+            allowed = {
+                "sex", "age", "weight_kg", "height_cm",
+                "activity_level", "goal", "dietary_restrictions", "notes",
+            }
+            cleaned = {k: v for k, v in user_context.items() if k in allowed}
+            if cleaned:
+                payload["user_context"] = cleaned
+
+        history = request.data.get("history")
+        if isinstance(history, list):
+            cleaned_history = []
+            for turn in history[-20:]:
+                if not isinstance(turn, dict):
+                    continue
+                role = turn.get("role")
+                content = turn.get("content")
+                if role in ("user", "assistant") and content and isinstance(content, str):
+                    cleaned_history.append({
+                        "role": role,
+                        "content": content.strip()[:4000],
+                    })
+            if cleaned_history:
+                payload["history"] = cleaned_history
+
+        if request.data.get("clear_memory") is True:
+            payload["clear_memory"] = True
+
+        event = build_ai_processing_request(
+            user_id=request.user.user_id,
+            operation="llm_recommendation",
+            payload=payload,
+        )
+
+        try:
+            redis_client.setex(
+                f"ai:status:{event['data']['request_id']}",
+                86400,
+                json.dumps(
+                    {
+                        "request_id": event["data"]["request_id"],
+                        "status": "processing",
+                        "updated_at": event["timestamp"],
+                        "result": None,
+                        "error": None,
+                    },
+                    ensure_ascii=False,
+                ),
+            )
+        except redis.RedisError:
+            logger.warning("Could not store initial LLM status.")
+
+        try:
+            publish_event(event)
+        except redis.RedisError:
+            logger.exception("Unable to publish LLM recommendation request.")
+            return Response(
+                {
+                    "success": False,
+                    "code": "event_publication_failed",
+                    "message": "Unable to submit the recommendation request.",
+                },
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        return Response(
+            {
+                "request_id": event["data"]["request_id"],
+                "status": "processing",
+                "message": "LLM recommendation request accepted. Poll the status endpoint for results.",
             },
             status=status.HTTP_202_ACCEPTED,
         )

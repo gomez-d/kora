@@ -15,8 +15,6 @@
     element.style.color = isError ? "#b00020" : "#2e7d32";
     element.setAttribute("role", isError ? "alert" : "status");
   }
-
-  // ---- Password recovery request ----
   var forgotForm = document.getElementById("forgotPasswordForm");
 
   if (forgotForm) {
@@ -75,9 +73,6 @@
       }
     });
   }
-
-  
-  // ---- Password reset confirmation ----
   var resetForm = document.getElementById("resetPasswordForm");
 
   if (resetForm) {
@@ -85,12 +80,8 @@
     var confirmPasswordInput = document.getElementById("confirmPasswordInput");
     var resetSubmitButton = document.getElementById("resetSubmitButton");
     var resetFormMessage = document.getElementById("resetFormMessage");
-
-    // Retrieve the recovery token from the URL.
     var params = new URLSearchParams(window.location.search);
     var recoveryToken = params.get("token");
-
-    // Remove the token from the visible URL and browser history.
     if (recoveryToken) {
       window.history.replaceState(
         null,

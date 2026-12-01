@@ -55,8 +55,6 @@
 
     return "No se pudo iniciar sesión. Inténtalo nuevamente.";
   }
-
-  // Registro
   var regForm = document.getElementById("registrationForm");
 
   if (regForm) {
@@ -126,8 +124,6 @@
       }
     });
   }
-
-  // Inicio de sesión
   var loginForm = document.getElementById("loginForm");
 
   if (loginForm && !document.getElementById("firstNameInput")) {
@@ -186,8 +182,6 @@
       }
     });
   }
-
-  // Cerrar sesión desde los enlaces
   document.querySelectorAll('a[href$="login.html"]').forEach(function (a) {
     if (/cerrar sesión/i.test(a.textContent || "")) {
       a.addEventListener("click", function () {
