@@ -10,6 +10,7 @@ from django.db import IntegrityError
 
 from nutrition.models import (
     NutritionalProfile,
+    NutritionalGoal,
     Food,
     FoodCategory,
     ConsumptionRecord
@@ -33,6 +34,9 @@ from .permissions import (
 
 from datetime import date
 from uuid import UUID
+
+from decimal import Decimal, ROUND_HALF_UP
+from django.db.models import Sum
 
 
 class HealthCheckView(APIView):
@@ -101,7 +105,8 @@ class NutritionalProfileView(APIView):
                 "user_id": "The user_id field must be a valid UUID.",
             })
 
-        exists = user_exists(user_uuid)
+        authorization = request.headers.get("Authorization")
+        exists = user_exists(user_uuid, authorization)
 
         if exists is False:
             raise ValidationError({
@@ -529,7 +534,8 @@ class ConsumptionRecordView(APIView):
                 "user_id": "The user_id field must be a valid UUID.",
             })
 
-        exists = user_exists(user_uuid)
+        authorization = request.headers.get("Authorization")
+        exists = user_exists(user_uuid, authorization)
 
         if exists is False:
             raise ValidationError({
@@ -631,3 +637,225 @@ class ConsumptionRecordDetailView(APIView):
             serializer.errors,
             status=400
         )
+
+
+class NutritionalProgressView(APIView):
+    """
+    Compare a user's accumulated nutritional consumption
+    against their nutritional goals within a date range.
+    """
+
+    permission_classes = [
+        IsAuthenticated,
+        HasSelfBusinessPermission
+    ]
+
+    required_permissions = {
+        "GET": "consumptions.read_self",
+    }
+
+    NUTRIENTS = [
+        "calories",
+        "protein",
+        "carbohydrates",
+        "fat",
+        "fiber",
+        "sugar",
+        "sodium",
+    ]
+
+    ZERO = Decimal("0.00")
+    TWO_DECIMALS = Decimal("0.01")
+
+    def get(self, request):
+        # Validate required dates.
+        start_date = request.query_params.get("start_date")
+        end_date = request.query_params.get("end_date")
+
+        if not start_date or not end_date:
+            raise ValidationError({
+                "date": "Both start_date and end_date are required."
+            })
+
+        try:
+            start_date = date.fromisoformat(start_date)
+            end_date = date.fromisoformat(end_date)
+        except (ValueError, TypeError):
+            raise ValidationError({
+                "date": "Dates must use YYYY-MM-DD format."
+            })
+
+        if start_date > end_date:
+            raise ValidationError({
+                "date_range": "start_date cannot be after end_date."
+            })
+
+        # Always use the authenticated identity from the JWT.
+        user_id = request.user.user_id
+
+        # Retrieve the user's unique nutritional profile.
+        profiles = NutritionalProfile.objects.filter(
+            user_id=user_id
+        )
+
+        profile_count = profiles.count()
+
+        if profile_count == 0:
+            return Response(
+                {"detail": "Nutritional profile not found."},
+                status=404
+            )
+
+        if profile_count > 1:
+            return Response(
+                {"detail": "Multiple nutritional profiles found for this user."},
+                status=409
+            )
+
+        profile = profiles.first()
+
+        # Retrieve all goals that overlap the requested period.
+        # Inactive goals are included for historical calculations.
+        goals = NutritionalGoal.objects.filter(
+            profile=profile,
+            start_date__lte=end_date,
+            end_date__gte=start_date
+        ).order_by("start_date")
+
+        if not goals.exists():
+            return Response(
+                {
+                    "detail": (
+                        "No nutritional goals were found "
+                        "for the requested period."
+                    )
+                },
+                status=404
+            )
+
+        # Initialize accumulated nutritional values.
+        consumed = {
+            nutrient: self.ZERO
+            for nutrient in self.NUTRIENTS
+        }
+
+        # Sum stored nutritional values from consumption items.
+        consumption_totals = ConsumptionRecord.objects.filter(
+            user_id=user_id,
+            consumed_at__date__gte=start_date,
+            consumed_at__date__lte=end_date
+        ).aggregate(
+            **{
+                nutrient: Sum(
+                    f"consumption_items__{nutrient}"
+                )
+                for nutrient in self.NUTRIENTS
+            }
+        )
+
+        for nutrient in self.NUTRIENTS:
+            value = consumption_totals[nutrient]
+
+            consumed[nutrient] = (
+                Decimal(str(value))
+                if value is not None
+                else self.ZERO
+            )
+
+        # Calculate accumulated targets according to each goal's
+        # effective dates within the requested period.
+        target = {
+            nutrient: self.ZERO
+            for nutrient in self.NUTRIENTS
+        }
+
+        for goal in goals:
+            effective_start = max(
+                goal.start_date,
+                start_date
+            )
+
+            effective_end = min(
+                goal.end_date,
+                end_date
+            )
+
+            effective_days = (
+                effective_end - effective_start
+            ).days + 1
+
+            for nutrient in self.NUTRIENTS:
+                daily_value = getattr(goal, nutrient)
+
+                target[nutrient] += (
+                    daily_value * effective_days
+                )
+
+        # Calculate differences and completion percentages.
+        progress = {}
+
+        for nutrient in self.NUTRIENTS:
+            accumulated_target = target[nutrient]
+            accumulated_consumed = consumed[nutrient]
+
+            difference = (
+                accumulated_target - accumulated_consumed
+            )
+
+            if accumulated_target > self.ZERO:
+                percentage = (
+                    accumulated_consumed
+                    / accumulated_target
+                    * Decimal("100")
+                ).quantize(
+                    self.TWO_DECIMALS,
+                    rounding=ROUND_HALF_UP
+                )
+            else:
+                percentage = None
+
+            progress[nutrient] = {
+                "difference": str(
+                    difference.quantize(
+                        self.TWO_DECIMALS,
+                        rounding=ROUND_HALF_UP
+                    )
+                ),
+                "percentage": (
+                    str(percentage)
+                    if percentage is not None
+                    else None
+                )
+            }
+
+        # Format accumulated values consistently.
+        consumed_response = {
+            nutrient: str(
+                consumed[nutrient].quantize(
+                    self.TWO_DECIMALS,
+                    rounding=ROUND_HALF_UP
+                )
+            )
+            for nutrient in self.NUTRIENTS
+        }
+
+        target_response = {
+            nutrient: str(
+                target[nutrient].quantize(
+                    self.TWO_DECIMALS,
+                    rounding=ROUND_HALF_UP
+                )
+            )
+            for nutrient in self.NUTRIENTS
+        }
+
+        return Response({
+            "period": {
+                "start_date": start_date.isoformat(),
+                "end_date": end_date.isoformat(),
+                "days": (end_date - start_date).days + 1
+            },
+            "consumed": consumed_response,
+            "target": target_response,
+            "progress": progress
+        }, status=200)

@@ -1,4 +1,3 @@
-from datetime import date, timedelta
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -26,7 +25,6 @@ class NutritionalProfileTests(APITestCase):
 
         self.payload = {
             "user_id": str(self.user_id),
-            "date_of_birth": "1995-05-15",
             "sex": "MALE",
             "weight": "75.50",
             "height": "1.75",
@@ -54,12 +52,14 @@ class NutritionalProfileTests(APITestCase):
                 user_id=self.user_id
             ).exists()
         )
-        mock_user_exists.assert_called_once_with(self.user_id)
+        mock_user_exists.assert_called_once_with(
+            self.user_id,
+            self.client._credentials["HTTP_AUTHORIZATION"],
+        )
 
     def test_list_profiles_by_user_id(self):
         NutritionalProfile.objects.create(
             user_id=self.user_id,
-            date_of_birth=date(1995, 5, 15),
             sex="MALE",
             weight="75.50",
             height="175.00",
@@ -67,7 +67,6 @@ class NutritionalProfileTests(APITestCase):
         )
         NutritionalProfile.objects.create(
             user_id=self.other_user_id,
-            date_of_birth=date(1990, 8, 20),
             sex="FEMALE",
             weight="60.00",
             height="165.00",
@@ -110,53 +109,6 @@ class NutritionalProfileTests(APITestCase):
         )
 
     @patch("nutrition.views.user_exists", return_value=True)
-    def test_create_profile_rejects_future_date_of_birth(
-        self,
-        mock_user_exists,
-    ):
-        future_date = date.today() + timedelta(days=1)
-        payload = {
-            **self.payload,
-            "date_of_birth": future_date.isoformat(),
-        }
-
-        response = self.client.post(
-            self.url,
-            payload,
-            format="json",
-        )
-
-        self.assertEqual(
-            response.status_code,
-            status.HTTP_400_BAD_REQUEST,
-        )
-        self.assertIn("date_of_birth", response.data["errors"])
-        mock_user_exists.assert_called_once_with(self.user_id)
-
-    @patch("nutrition.views.user_exists", return_value=True)
-    def test_create_profile_rejects_invalid_age(
-        self,
-        mock_user_exists,
-    ):
-        payload = {
-            **self.payload,
-            "date_of_birth": date.today().isoformat(),
-        }
-
-        response = self.client.post(
-            self.url,
-            payload,
-            format="json",
-        )
-
-        self.assertEqual(
-            response.status_code,
-            status.HTTP_400_BAD_REQUEST,
-        )
-        self.assertIn("date_of_birth", response.data["errors"])
-        mock_user_exists.assert_called_once_with(self.user_id)
-
-    @patch("nutrition.views.user_exists", return_value=True)
     def test_create_profile_rejects_non_positive_weight(
         self,
         mock_user_exists,
@@ -177,7 +129,10 @@ class NutritionalProfileTests(APITestCase):
             status.HTTP_400_BAD_REQUEST,
         )
         self.assertIn("weight", response.data["errors"])
-        mock_user_exists.assert_called_once_with(self.user_id)
+        mock_user_exists.assert_called_once_with(
+            self.user_id,
+            self.client._credentials["HTTP_AUTHORIZATION"],
+        )
 
     @patch("nutrition.views.user_exists", return_value=True)
     def test_create_profile_rejects_non_positive_height(
@@ -200,7 +155,10 @@ class NutritionalProfileTests(APITestCase):
             status.HTTP_400_BAD_REQUEST,
         )
         self.assertIn("height", response.data["errors"])
-        mock_user_exists.assert_called_once_with(self.user_id)
+        mock_user_exists.assert_called_once_with(
+            self.user_id,
+            self.client._credentials["HTTP_AUTHORIZATION"],
+        )
 
     @patch("nutrition.views.user_exists", return_value=True)
     def test_create_profile_with_existing_user(
@@ -217,7 +175,10 @@ class NutritionalProfileTests(APITestCase):
             response.status_code,
             status.HTTP_201_CREATED,
         )
-        mock_user_exists.assert_called_once_with(self.user_id)
+        mock_user_exists.assert_called_once_with(
+            self.user_id,
+            self.client._credentials["HTTP_AUTHORIZATION"],
+        )
 
     @patch("nutrition.views.user_exists", return_value=False)
     def test_create_profile_rejects_non_existing_user(
@@ -240,7 +201,10 @@ class NutritionalProfileTests(APITestCase):
                 user_id=self.user_id
             ).exists()
         )
-        mock_user_exists.assert_called_once_with(self.user_id)
+        mock_user_exists.assert_called_once_with(
+            self.user_id,
+            self.client._credentials["HTTP_AUTHORIZATION"],
+        )
 
     @patch("nutrition.views.user_exists", return_value=None)
     def test_create_profile_handles_identity_unavailable(
@@ -257,7 +221,10 @@ class NutritionalProfileTests(APITestCase):
             response.status_code,
             status.HTTP_503_SERVICE_UNAVAILABLE,
         )
-        mock_user_exists.assert_called_once_with(self.user_id)
+        mock_user_exists.assert_called_once_with(
+            self.user_id,
+            self.client._credentials["HTTP_AUTHORIZATION"],
+        )
         self.assertFalse(
             NutritionalProfile.objects.filter(
                 user_id=self.user_id

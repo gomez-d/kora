@@ -38,7 +38,6 @@ class NutritionalProfileSerializer(StrictFieldsMixin, serializers.ModelSerialize
         fields = [
             "id",
             "user_id",
-            "date_of_birth",
             "sex",
             "weight",
             "height",
@@ -51,25 +50,6 @@ class NutritionalProfileSerializer(StrictFieldsMixin, serializers.ModelSerialize
             "created_at",
             "updated_at"
         ]
-
-    def validate_date_of_birth(self, value):
-        today = date.today()
-
-        if value > today:
-            raise serializers.ValidationError(
-                "Date of birth cannot be in the future"
-            )
-
-        age = today.year - value.year
-        if (today.month, today.day) < (value.month, value.day):
-            age -= 1
-
-        if age < 1 or age > 120:
-            raise serializers.ValidationError(
-                "Age must be between 1 and 120 years."
-            )
-
-        return value
 
     def validate_weight(self, value):
         """
