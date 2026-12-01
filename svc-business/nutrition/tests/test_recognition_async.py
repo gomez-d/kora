@@ -67,6 +67,7 @@ class FoodRecognitionAsyncTests(TestCase):
         self.assertEqual(data["status"], "processing")
         mock_publish.assert_called_once()
 
+    
     @patch("nutrition.recognition.redis_client")
     def test_status_endpoint_returns_completed(self, mock_redis):
         request_id = "req-abc"
@@ -74,6 +75,7 @@ class FoodRecognitionAsyncTests(TestCase):
         mock_redis.get.return_value = json.dumps(
             {
                 "request_id": request_id,
+                "user_id": self.user.user_id,
                 "status": "completed",
                 "updated_at": "2026-11-30T12:00:00Z",
                 "result": {
@@ -106,12 +108,15 @@ class FoodRecognitionAsyncTests(TestCase):
         self.assertEqual(data["status"], "completed")
         self.assertEqual(len(data["result"]["detections"]), 1)
 
+
+
     @patch("nutrition.recognition.redis_client")
     def test_confirm_foods(self, mock_redis):
         request_id = "req-confirm"
 
         stored = {
             "request_id": request_id,
+            "user_id": self.user.user_id,
             "status": "completed",
             "updated_at": "2026-11-30T12:00:00Z",
             "result": {
@@ -153,6 +158,7 @@ class FoodRecognitionAsyncTests(TestCase):
         self.assertTrue(data["confirmed"])
         self.assertEqual(len(data["confirmed_foods"]), 1)
 
+
     @patch("nutrition.recognition.publish_event")
     @patch("nutrition.recognition.redis_client")
     def test_llm_async_request(self, mock_redis, mock_publish):
@@ -175,3 +181,75 @@ class FoodRecognitionAsyncTests(TestCase):
         self.assertIn("request_id", data)
         self.assertEqual(data["status"], "processing")
         mock_publish.assert_called_once()
+
+    @patch("nutrition.recognition.redis_client")
+    def test_user_cannot_access_another_users_request_status(
+        self, mock_redis
+    ):
+        request_id = "req-other-user"
+
+        mock_redis.get.return_value = json.dumps({
+            "request_id": request_id,
+            "user_id": "another-user-123",
+            "status": "completed",
+            "updated_at": "2026-11-30T12:00:00Z",
+            "result": {
+                "detections": [
+                    {"food": "apple", "confidence": 0.9}
+                ]
+            },
+            "error": None,
+        })
+
+        response = self.client.get(
+            reverse(
+                "ai-request-status",
+                kwargs={"request_id": request_id},
+            )
+        )
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+
+    @patch("nutrition.recognition.redis_client")
+    def test_user_cannot_confirm_another_users_foods(
+        self, mock_redis
+    ):
+        request_id = "req-other-user"
+
+        mock_redis.get.return_value = json.dumps({
+            "request_id": request_id,
+            "user_id": "another-user-123",
+            "status": "completed",
+            "updated_at": "2026-11-30T12:00:00Z",
+            "result": {
+                "detections": [
+                    {"food": "apple", "confidence": 0.9}
+                ],
+                "confirmed": False,
+            },
+            "error": None,
+        })
+
+        response = self.client.post(
+            reverse(
+                "food-recognition-confirm",
+                kwargs={"request_id": request_id},
+            ),
+            {
+                "action": "confirm",
+                "confirmed_foods": [
+                    {"food": "apple", "confidence": 0.9}
+                ],
+            },
+            format="json",
+        )
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+
+        mock_redis.setex.assert_not_called()

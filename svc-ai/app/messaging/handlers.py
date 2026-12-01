@@ -91,7 +91,7 @@ def _publish_result(event):
         raise
 
 
-def _store_status_in_redis(request_id, status, payload=None):
+def _store_status_in_redis(request_id, status, payload=None, user_id=None):
     """
     Store processing status in Redis for quick polling.
     Key: ai:status:{request_id}
@@ -99,10 +99,11 @@ def _store_status_in_redis(request_id, status, payload=None):
     """
     key = f"ai:status:{request_id}"
     data = {
-        "request_id": request_id,
-        "status": status,
-        "updated_at": _utc_now_iso(),
-    }
+    "request_id": request_id,
+    "user_id": str(user_id) if user_id is not None else None,
+    "status": status,
+    "updated_at": _utc_now_iso(),
+        }
     if payload is not None:
         if status == "completed":
             data["result"] = payload
@@ -166,7 +167,11 @@ def handle_food_recognition(event):
         user_id,
     )
 
-    _store_status_in_redis(request_id, "processing")
+    _store_status_in_redis(
+    request_id,
+    "processing",
+    user_id=user_id,
+    )
 
     image_reference = payload.get("image_reference")
     if not image_reference:
@@ -179,7 +184,7 @@ def handle_food_recognition(event):
             error["code"], error["message"],
         )
         _publish_result(failed)
-        _store_status_in_redis(request_id, "failed", error)
+        _store_status_in_redis(request_id, "failed", error, user_id=user_id)
         return {"status": "failed", "error": error}
 
     try:
@@ -195,7 +200,7 @@ def handle_food_recognition(event):
             error["code"], error["message"],
         )
         _publish_result(failed)
-        _store_status_in_redis(request_id, "failed", error)
+        _store_status_in_redis(request_id, "failed", error, user_id=user_id)
         return {"status": "failed", "error": error}
 
     try:
@@ -212,7 +217,7 @@ def handle_food_recognition(event):
             error["code"], error["message"],
         )
         _publish_result(failed)
-        _store_status_in_redis(request_id, "failed", error)
+        _store_status_in_redis(request_id, "failed", error, user_id=user_id)
         return {"status": "failed", "error": error}
     detections = analysis.get("detections", []) if isinstance(analysis, dict) else []
     success = analysis.get("success", True) if isinstance(analysis, dict) else True
@@ -235,7 +240,7 @@ def handle_food_recognition(event):
         request_id, "food_recognition", user_id, result
     )
     _publish_result(completed)
-    _store_status_in_redis(request_id, "completed", result)
+    _store_status_in_redis(request_id, "completed", result, user_id=user_id)
     _try_store_ai_result(request_id, user_id, "food_recognition", result)
 
     logger.info(
@@ -270,7 +275,7 @@ def handle_llm_recommendation(event):
         user_id,
     )
 
-    _store_status_in_redis(request_id, "processing")
+    _store_status_in_redis(request_id, "processing", user_id=user_id)
 
     prompt = payload.get("prompt")
     if not prompt or not isinstance(prompt, str) or not prompt.strip():
@@ -283,7 +288,7 @@ def handle_llm_recommendation(event):
             error["code"], error["message"],
         )
         _publish_result(failed)
-        _store_status_in_redis(request_id, "failed", error)
+        _store_status_in_redis(request_id, "failed", error, user_id=user_id)
         return {"status": "failed", "error": error}
 
     conversation_id = payload.get("conversation_id")
@@ -318,7 +323,7 @@ def handle_llm_recommendation(event):
             error["code"], error["message"],
         )
         _publish_result(failed)
-        _store_status_in_redis(request_id, "failed", error)
+        _store_status_in_redis(request_id, "failed", error, user_id=user_id)
         return {"status": "failed", "error": error}
 
     if not result.get("success"):
@@ -332,13 +337,13 @@ def handle_llm_recommendation(event):
             error.get("message", "LLM processing failed."),
         )
         _publish_result(failed)
-        _store_status_in_redis(request_id, "failed", error)
+        _store_status_in_redis(request_id, "failed", error, user_id=user_id)
         return {"status": "failed", "error": error}
     completed = _build_completed_event(
         request_id, "llm_recommendation", user_id, result
     )
     _publish_result(completed)
-    _store_status_in_redis(request_id, "completed", result)
+    _store_status_in_redis(request_id, "completed", result, user_id=user_id)
     _try_store_ai_result(request_id, user_id, "llm_recommendation", result)
 
     logger.info(
@@ -358,7 +363,7 @@ def _try_store_ai_result(request_id, user_id, operation, result):
     url = f"{base_url}/api/documents/"
     document = {
         "request_id": request_id,
-        "user_id": user_id,
+        "user_id": str(user_id) if user_id is not None else None,
         "operation": operation,
         "result": result,
         "created_at": _utc_now_iso(),

@@ -1,3 +1,4 @@
+
 import json
 import logging
 from pathlib import Path
@@ -99,6 +100,7 @@ class FoodRecognitionView(APIView):
                 "image_reference": image_reference,
             },
         )
+
         try:
             redis_client.setex(
                 f"ai:status:{event['data']['request_id']}",
@@ -110,6 +112,7 @@ class FoodRecognitionView(APIView):
                         "updated_at": event["timestamp"],
                         "result": None,
                         "error": None,
+                        "user_id": str(request.user.user_id),
                     },
                     ensure_ascii=False,
                 ),
@@ -201,6 +204,16 @@ class AIRequestStatusView(APIView):
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
+        if data.get("user_id") != str(request.user.user_id):
+            return Response(
+                {
+                    "success": False,
+                    "code": "request_forbidden",
+                    "message": "You do not have access to this request.",
+                },
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
         return Response(
             {
                 "success": True,
@@ -268,6 +281,16 @@ class FoodRecognitionConfirmView(APIView):
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
+        if data.get("user_id") != str(request.user.user_id):
+            return Response(
+                {
+                    "success": False,
+                    "code": "request_forbidden",
+                    "message": "You do not have access to this request.",
+                },
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
         if data.get("status") != "completed":
             return Response(
                 {
@@ -280,6 +303,7 @@ class FoodRecognitionConfirmView(APIView):
             )
 
         result = data.get("result") or {}
+
         if not isinstance(result, dict):
             return Response(
                 {
@@ -297,9 +321,11 @@ class FoodRecognitionConfirmView(APIView):
             result["confirmed"] = False
             result["confirmed_foods"] = []
             result["user_action"] = "rejected"
+
         elif action == "confirm":
             if confirmed_foods is None:
                 confirmed_foods = result.get("detections", [])
+
             if not isinstance(confirmed_foods, list):
                 return Response(
                     {
@@ -309,9 +335,11 @@ class FoodRecognitionConfirmView(APIView):
                     },
                     status=status.HTTP_400_BAD_REQUEST,
                 )
+
             result["confirmed"] = True
             result["confirmed_foods"] = confirmed_foods
             result["user_action"] = "confirmed"
+
         else:
             return Response(
                 {
@@ -321,8 +349,8 @@ class FoodRecognitionConfirmView(APIView):
                 },
                 status=status.HTTP_400_BAD_REQUEST,
             )
+
         data["result"] = result
-        data["updated_at"] = data.get("updated_at")  # keep original or refresh
 
         try:
             redis_client.setex(
@@ -363,24 +391,6 @@ class LLMRecommendationAsyncView(APIView):
     """
     Publishes an asynchronous LLM conversational / recommendation request (HU-044).
 
-    Body (JSON):
-    {
-      "prompt": "string (required)",
-      "conversation_id": "optional uuid/string – reuses memory",
-      "user_context": {
-        "sex": "...",
-        "age": 28,
-        "weight_kg": 70,
-        "height_cm": 170,
-        "activity_level": "moderate",
-        "goal": "maintain",
-        "dietary_restrictions": ["lactose-free"],
-        "notes": "optional free text"
-      },
-      "history": [ {"role": "user"|"assistant", "content": "..."} ],  # optional override
-      "clear_memory": false
-    }
-
     Returns 202 + request_id. Poll status endpoint for the structured result.
     """
 
@@ -391,7 +401,7 @@ class LLMRecommendationAsyncView(APIView):
     ]
 
     required_permissions = {
-        "POST": "food_recognition.create_self",  # reuse existing permission for now
+        "POST": "food_recognition.create_self",
     }
 
     def post(self, request):
@@ -428,16 +438,20 @@ class LLMRecommendationAsyncView(APIView):
         history = request.data.get("history")
         if isinstance(history, list):
             cleaned_history = []
+
             for turn in history[-20:]:
                 if not isinstance(turn, dict):
                     continue
+
                 role = turn.get("role")
                 content = turn.get("content")
+
                 if role in ("user", "assistant") and content and isinstance(content, str):
                     cleaned_history.append({
                         "role": role,
                         "content": content.strip()[:4000],
                     })
+
             if cleaned_history:
                 payload["history"] = cleaned_history
 
@@ -461,6 +475,7 @@ class LLMRecommendationAsyncView(APIView):
                         "updated_at": event["timestamp"],
                         "result": None,
                         "error": None,
+                        "user_id": str(request.user.user_id),
                     },
                     ensure_ascii=False,
                 ),
@@ -485,7 +500,7 @@ class LLMRecommendationAsyncView(APIView):
             {
                 "request_id": event["data"]["request_id"],
                 "status": "processing",
-                "message": "LLM recommendation request accepted. Poll the status endpoint for results.",
+                "message": "LLM recommendation request accepted. Poll status endpoint for results.",
             },
             status=status.HTTP_202_ACCEPTED,
         )
