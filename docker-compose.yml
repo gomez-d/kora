@@ -1,4 +1,4 @@
-﻿# Kora V3.0.0 â€” Docker Compose
+﻿# Kora V3.0.0 — Docker Compose
 
 services:
   # ---------------------------------------------------------------------------
@@ -82,12 +82,14 @@ services:
       postgres:
         condition: service_healthy
     restart: unless-stopped
-    
+
   svc-business:
     build: ./svc-business
     env_file:
       - ./svc-business/.env
       - ./svc-business/.env.docker
+    environment:
+      AI_IMAGES_DIR: /tmp/kora-images
     ports:
       - "${BUSINESS_PORT:-8002}:8000"
     secrets:
@@ -121,6 +123,8 @@ services:
     env_file:
       - ./svc-ai/.env
       - ./svc-ai/.env.docker
+    environment:
+      AI_IMAGES_DIR: /tmp/kora-images
     ports:
       - "${AI_PORT:-8004}:8000"
     depends_on:
@@ -136,6 +140,8 @@ services:
     env_file:
       - ./svc-ai/.env
       - ./svc-ai/.env.docker
+    environment:
+      AI_IMAGES_DIR: /tmp/kora-images
     depends_on:
       redis:
         condition: service_healthy
