@@ -1,12 +1,18 @@
-
+/**
+ * Kora Vision – Asynchronous food recognition via Redis (HU-042 / HU-045 / HU-051)
+ *
+ * Flow:
+ *  1. Upload image → POST /api/business/nutrition/food-recognition/ → 202 + request_id
+ *  2. Poll GET  /api/business/nutrition/ai-requests/{request_id}/status/
+ *  3. When completed, show detections and allow confirm/reject
+ */
 (function () {
   "use strict";
 
-
-  const AI_BASE_URL =
-    (window.KoraConfig && window.KoraConfig.AI_BASE) ||
-    window.KORA_AI_BASE_URL ||
-    "http://localhost:8000";
+  const BUSINESS_BASE =
+    (window.KoraConfig && window.KoraConfig.BUSINESS_BASE) ||
+    window.KORA_BUSINESS_BASE_URL ||
+    "/api/business";
 
   const fileInput = document.getElementById("alimento-file");
   const previewBox = document.getElementById("alimento-preview");
@@ -18,8 +24,134 @@
   const textareaIngredientes = document.getElementById("alimento-detecciones");
   const btnModificar = document.getElementById("btn-usar-deteccion");
   const inputNombre = document.getElementById("alimento-nombre");
+  const statusEl = document.getElementById("alimento-status");
 
   let selectedFile = null;
+  let currentRequestId = null;
+  let pollTimer = null;
+
+  function authHeaders() {
+    const token =
+      (window.KoraAuth && window.KoraAuth.getAccessToken && window.KoraAuth.getAccessToken()) ||
+      localStorage.getItem("kora_access_token") ||
+      sessionStorage.getItem("kora_access_token") ||
+      "";
+    const headers = {};
+    if (token) {
+      headers["Authorization"] = `Bearer ${token}`;
+    }
+    return headers;
+  }
+
+  function setStatus(msg, isError) {
+    if (statusEl) {
+      statusEl.textContent = msg || "";
+      statusEl.style.color = isError ? "#c0392b" : "#2c3e50";
+    } else if (msg) {
+      console.log("[kora-vision]", msg);
+    }
+  }
+
+  function setLoading(isLoading) {
+    if (!btnObtener) return;
+    btnObtener.disabled = isLoading;
+    btnObtener.textContent = isLoading ? "Procesando..." : "Analizar imagen";
+  }
+
+  function capitalize(str) {
+    if (!str) return "";
+    return str.charAt(0).toUpperCase() + str.slice(1);
+  }
+
+  function stopPolling() {
+    if (pollTimer) {
+      clearInterval(pollTimer);
+      pollTimer = null;
+    }
+  }
+
+  async function pollStatus(requestId) {
+    try {
+      const response = await fetch(
+        `${BUSINESS_BASE}/nutrition/ai-requests/${requestId}/status/`,
+        {
+          method: "GET",
+          headers: authHeaders(),
+        }
+      );
+
+      if (response.status === 404) {
+        setStatus("Solicitud no encontrada.", true);
+        stopPolling();
+        setLoading(false);
+        return;
+      }
+
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+
+      const data = await response.json();
+
+      if (data.status === "processing") {
+        setStatus("Procesando imagen con IA… (esto puede tardar unos segundos)");
+        return;
+      }
+
+      stopPolling();
+      setLoading(false);
+
+      if (data.status === "failed") {
+        const errMsg =
+          (data.error && data.error.message) || "El análisis falló.";
+        setStatus(errMsg, true);
+        if (textareaIngredientes) {
+          textareaIngredientes.value = "";
+        }
+        return;
+      }
+
+      if (data.status === "completed" && data.result) {
+        const detections = data.result.detections || [];
+        currentRequestId = requestId;
+
+        if (detections.length === 0) {
+          if (textareaIngredientes) {
+            textareaIngredientes.value =
+              "No se detectaron alimentos en la imagen.";
+            textareaIngredientes.disabled = false;
+          }
+          setStatus("Análisis completado. No se detectaron alimentos.");
+          return;
+        }
+
+        const sorted = detections
+          .slice()
+          .sort((a, b) => (b.confidence || 0) - (a.confidence || 0));
+
+        const text = sorted
+          .map((d) => {
+            const conf = Math.round((d.confidence || 0) * 100);
+            return `• ${capitalize(d.food)} (${conf}%)`;
+          })
+          .join("\n");
+
+        if (textareaIngredientes) {
+          textareaIngredientes.value = text;
+          textareaIngredientes.disabled = false;
+        }
+
+        setStatus(
+          "Análisis completado. Revisa los alimentos y confírmalos antes de registrar el consumo."
+        );
+      }
+    } catch (err) {
+      console.error("[kora-vision] poll error", err);
+      setStatus("Error al consultar el estado: " + (err.message || err), true);
+      stopPolling();
+      setLoading(false);
+    }
+  }
 
   if (fileInput) {
     fileInput.addEventListener("change", function (e) {
@@ -33,6 +165,8 @@
       }
 
       selectedFile = file;
+      stopPolling();
+      currentRequestId = null;
 
       const reader = new FileReader();
       reader.onload = function (ev) {
@@ -55,99 +189,118 @@
         return;
       }
 
+      stopPolling();
       setLoading(true);
+      setStatus("Enviando imagen para análisis asíncrono…");
 
       try {
         const formData = new FormData();
         formData.append("image", selectedFile);
 
-        const response = await fetch("/api/ai/vision/analyze", {
-          method: "POST",
-          body: formData,
-      
-        });
+        const response = await fetch(
+          `${BUSINESS_BASE}/nutrition/food-recognition/`,
+          {
+            method: "POST",
+            headers: authHeaders(),
+            body: formData,
+          }
+        );
 
         if (!response.ok) {
           const errBody = await response.json().catch(() => ({}));
           throw new Error(
-            errBody.detail || errBody.error || `Error HTTP ${response.status}`
+            errBody.message ||
+              errBody.detail ||
+              errBody.error ||
+              `Error HTTP ${response.status}`
           );
         }
 
         const data = await response.json();
+        const requestId = data.request_id;
 
-        if (!data.success) {
-          throw new Error(data.error || "El análisis de la imagen falló.");
+        if (!requestId) {
+          throw new Error("El servidor no devolvió un request_id.");
         }
 
-        const detections = data.detections || [];
-
-        if (detections.length === 0) {
-          if (textareaIngredientes) {
-            textareaIngredientes.value =
-              "No se detectaron ingredientes en la imagen.";
-            textareaIngredientes.disabled = false;
-          }
-          return;
-        }
-
-        const sorted = detections
-          .slice()
-          .sort((a, b) => (b.confidence || 0) - (a.confidence || 0));
-
-        const text = sorted
-          .map((d) => {
-            const conf = Math.round((d.confidence || 0) * 100);
-            return `• ${capitalize(d.food)} (${conf}%)`;
-          })
-          .join("\n");
-
-        if (textareaIngredientes) {
-          textareaIngredientes.value = text;
-          textareaIngredientes.disabled = false;
-        }
+        currentRequestId = requestId;
+        setStatus(
+          "Solicitud aceptada. Procesamiento asíncrono en curso… (request_id: " +
+            requestId.slice(0, 8) +
+            "…)"
+        );
+        pollTimer = setInterval(function () {
+          pollStatus(requestId);
+        }, 2000);
+        setTimeout(function () {
+          pollStatus(requestId);
+        }, 800);
       } catch (err) {
         console.error("[kora-vision]", err);
-        alert("Error al analizar la imagen: " + (err.message || err));
-      } finally {
+        setStatus("Error al enviar la imagen: " + (err.message || err), true);
         setLoading(false);
       }
     });
   }
+  const btnConfirmar = document.getElementById("btn-confirmar-deteccion");
+  if (btnConfirmar) {
+    btnConfirmar.addEventListener("click", async function () {
+      if (!currentRequestId) {
+        alert("Primero realiza un análisis de imagen.");
+        return;
+      }
+
+      try {
+        const response = await fetch(
+          `${BUSINESS_BASE}/nutrition/food-recognition/${currentRequestId}/confirm/`,
+          {
+            method: "POST",
+            headers: {
+              ...authHeaders(),
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ action: "confirm" }),
+          }
+        );
+
+        if (!response.ok) {
+          const errBody = await response.json().catch(() => ({}));
+          throw new Error(errBody.message || `HTTP ${response.status}`);
+        }
+
+        const data = await response.json();
+        setStatus(
+          data.message ||
+            "Alimentos confirmados. Ya puedes registrar el consumo."
+        );
+      } catch (err) {
+        console.error("[kora-vision] confirm", err);
+        alert("Error al confirmar: " + (err.message || err));
+      }
+    });
+  }
+
   if (btnModificar && textareaIngredientes && inputNombre) {
     btnModificar.addEventListener("click", function () {
-        const seleccion = window.getSelection().toString().trim();
+      const seleccion = window.getSelection().toString().trim();
 
-        if (!seleccion) {
-            alert("Selecciona con el cursor el alimento que deseas utilizar.");
-            return;
-        }
+      if (!seleccion) {
+        alert("Selecciona con el cursor el alimento que deseas utilizar.");
+        return;
+      }
 
-        const alimento = seleccion
-            .replace(/^•\s*/, "")
-            .replace(/\s*\(\d+(?:\.\d+)?%\)\s*$/, "")
-            .trim();
+      const alimento = seleccion
+        .replace(/^•\s*/, "")
+        .replace(/\s*\(\d+(?:\.\d+)?%\)\s*$/, "")
+        .trim();
 
-        if (!alimento) {
-            alert("Selecciona un alimento válido.");
-            return;
-        }
+      if (!alimento) {
+        alert("Selecciona un alimento válido.");
+        return;
+      }
 
-        inputNombre.value = alimento;
-        inputNombre.dispatchEvent(new Event("input", { bubbles: true }));
+      inputNombre.value = alimento;
+      inputNombre.dispatchEvent(new Event("input", { bubbles: true }));
     });
-}
-
-  function setLoading(isLoading) {
-      if (!btnObtener) return;
-
-      btnObtener.disabled = isLoading;
-      btnObtener.textContent = isLoading
-          ? "Analizando..."
-          : "Analizar imagen";
-  }
-  function capitalize(str) {
-    if (!str) return "";
-    return str.charAt(0).toUpperCase() + str.slice(1);
   }
 })();

@@ -17,3 +17,31 @@ database = client.get_database()
 ai_recommendations_collection = database['ai_recommendations']
 ml_results_collection = database['ml_results']
 logs_collection = database['logs']
+
+
+def ensure_ai_processing_indexes():
+    """
+    Ensure unique indexes exist for AI processing requests.
+
+    Preserve compatibility with legacy documents that do not contain
+    processing request identifiers.
+    """
+
+    partial_filter = {
+        "request_id": {"$type": "string"},
+        "user_id": {"$exists": True}
+    }
+
+    ai_recommendations_collection.create_index(
+        [("request_id", 1), ("user_id", 1)],
+        unique=True,
+        name="unique_ai_request_user",
+        partialFilterExpression=partial_filter
+    )
+
+    ml_results_collection.create_index(
+        [("request_id", 1), ("user_id", 1)],
+        unique=True,
+        name="unique_ml_request_user",
+        partialFilterExpression=partial_filter
+    )
