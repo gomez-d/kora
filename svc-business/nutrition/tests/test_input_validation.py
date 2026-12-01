@@ -1,4 +1,3 @@
-
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -34,7 +33,6 @@ class InputValidationTests(APITestCase):
 
     def test_rejects_missing_required_user_id(self, mock_user_exists):
         payload = {
-            "date_of_birth": "2000-01-01",
             "sex": "FEMALE",
             "weight": 60,
             "height": 1.65,
@@ -55,7 +53,6 @@ class InputValidationTests(APITestCase):
     def test_rejects_invalid_weight_type(self, mock_user_exists):
         payload = {
             "user_id": self.user_id,
-            "date_of_birth": "2000-01-01",
             "sex": "FEMALE",
             "weight": "INVALID",
             "height": 1.65,
@@ -75,7 +72,6 @@ class InputValidationTests(APITestCase):
     def test_rejects_weight_below_allowed_range(self, mock_user_exists):
         payload = {
             "user_id": self.user_id,
-            "date_of_birth": "2000-01-01",
             "sex": "FEMALE",
             "weight": 0.50,
             "height": 1.65,
@@ -95,7 +91,6 @@ class InputValidationTests(APITestCase):
     def test_rejects_unexpected_field(self, mock_user_exists):
         payload = {
             "user_id": self.user_id,
-            "date_of_birth": "2000-01-01",
             "sex": "FEMALE",
             "weight": 60,
             "height": 1.65,
