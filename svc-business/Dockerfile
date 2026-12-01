@@ -1,3 +1,4 @@
+
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1
@@ -10,7 +11,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .
+
 RUN pip install --no-cache-dir -r requirements.txt
+
+# Dependencias para pruebas automatizadas
+RUN pip install --no-cache-dir \
+    pytest==9.0.2 \
+    pytest-django==4.11.1
 
 COPY . .
 
