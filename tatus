@@ -1,0 +1,17 @@
+  develop                                  [m 80142be [[34morigin/develop[m: behind 14] Merge pull request #53 from gomez-d/feature/HU-042
+  docs/HU-017                              [m 3d9c445 [[34morigin/docs/HU-017[m: gone] docs(HU-017): document AI service requirements
+  docs/HU-018                              [m 6ec6125 [[34morigin/docs/HU-018[m: gone] feat(HU-018): update AI service routes and vision processing
+  feature/HU-019                           [m 779b8b2 [[34morigin/feature/HU-019[m: ahead 11] Merge pull request #18 from gomez-d/feature/HU-007
+  feature/HU-020                           [m 8ded286 [[34morigin/feature/HU-020[m: ahead 19] Merge pull request #28 from gomez-d/feature/HU-009
+  feature/HU-025                           [m bbbdb44 [[34morigin/feature/HU-025[m] docs(HU-025): update OpenAPI documentation
+  feature/HU-026                           [m a4ec2d6 [[34morigin/feature/HU-026[m] feat(identity): implement refresh token rotation
+  feature/HU-030                           [m 1524ba0 [[34morigin/feature/HU-030[m] feat(HU-030): implement JWT validation in API Gateway
+  feature/HU-031                           [m fcf93e2 [[34morigin/feature/HU-031[m: ahead 38] merge: integrate latest develop into feature/HU-031
+  feature/HU-041                           [m 3589be3 [[34morigin/feature/HU-041[m] docs(HU-041): translate comments and documentation to English
+  feature/HU-042                           [m eb7b4d5 [[34morigin/feature/HU-042[m] feature(HU-042): preserve request ownership in AI status
+  feature/hu-033                           [m a93cd9b Merge pull request #34 from gomez-d/feature/HU-026
+* [32mfeature/hu-043                           [m f6fff2c refactor(HU-043): update Docker Compose configuration
+  main                                     [m e66afad [[34morigin/main[m: behind 153] Merge pull request #10 from gomez-d/feature/HU-002
+  refactor/HU-025                          [m 08ea3ff Merge pull request #33 from gomez-d/refactor/HU-000
+  respaldo/hu-031-antes-de-integrar-7f28ffe[m 049fb5a merge: integrate develop into feature/HU-031
+  respaldo/hu-033-despues-pull             [m fc76d53 Merge pull request #44 from gomez-d/feature/HU-032

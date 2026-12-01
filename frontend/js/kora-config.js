@@ -11,6 +11,7 @@
   global.KoraConfig = {
     API_BASE: API_BASE.replace(/\/$/, ""),
     AI_BASE: AI_BASE.replace(/\/$/, ""),
+    BUSINESS_BASE: (global.KORA_BUSINESS_BASE_URL || API_BASE + "/api/business").replace(/\/$/, ""),
 
     endpoints: {
       identityHealth: "/api/identity/users/health/",
@@ -27,6 +28,9 @@
       foods: "/api/business/foods/",
       foodCategories: "/api/business/food-categories/",
 
+      llmRecommendations: "/api/business/nutrition/ai/recommendations/",
+      aiRequestStatus: "/api/business/nutrition/ai-requests/",
+
       llmProcess: "/ai/process",
       visionAnalyze: "/vision/analyze"
     },
@@ -40,5 +44,6 @@
 
   global.KORA_AI_BASE_URL = global.KoraConfig.AI_BASE;
   global.KORA_API_BASE_URL = global.KoraConfig.API_BASE;
+  global.KORA_BUSINESS_BASE_URL = global.KoraConfig.BUSINESS_BASE;
 
 })(window);
