@@ -13,8 +13,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY requirements.txt .
 
 RUN pip install --no-cache-dir -r requirements.txt
-
-# Dependencias para pruebas automatizadas
 RUN pip install --no-cache-dir \
     pytest==9.0.2 \
     pytest-django==4.11.1

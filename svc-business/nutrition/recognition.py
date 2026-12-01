@@ -99,8 +99,6 @@ class FoodRecognitionView(APIView):
                 "image_reference": image_reference,
             },
         )
-
-        # Store initial status so client can poll immediately
         try:
             redis_client.setex(
                 f"ai:status:{event['data']['request_id']}",
@@ -301,7 +299,6 @@ class FoodRecognitionConfirmView(APIView):
             result["user_action"] = "rejected"
         elif action == "confirm":
             if confirmed_foods is None:
-                # Confirm all detections as-is
                 confirmed_foods = result.get("detections", [])
             if not isinstance(confirmed_foods, list):
                 return Response(
@@ -324,8 +321,6 @@ class FoodRecognitionConfirmView(APIView):
                 },
                 status=status.HTTP_400_BAD_REQUEST,
             )
-
-        # Persist updated result
         data["result"] = result
         data["updated_at"] = data.get("updated_at")  # keep original or refresh
 
@@ -422,7 +417,6 @@ class LLMRecommendationAsyncView(APIView):
 
         user_context = request.data.get("user_context")
         if isinstance(user_context, dict):
-            # Keep only known safe keys to avoid leaking unexpected data
             allowed = {
                 "sex", "age", "weight_kg", "height_cm",
                 "activity_level", "goal", "dietary_restrictions", "notes",

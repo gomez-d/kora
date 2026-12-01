@@ -144,9 +144,6 @@
         setStatus(
           "Análisis completado. Revisa los alimentos y confírmalos antes de registrar el consumo."
         );
-
-        // Optionally auto-confirm all for convenience; user can still modify
-        // via the confirm endpoint if a confirm button exists.
       }
     } catch (err) {
       console.error("[kora-vision] poll error", err);
@@ -232,13 +229,9 @@
             requestId.slice(0, 8) +
             "…)"
         );
-
-        // Start polling every 2 seconds
         pollTimer = setInterval(function () {
           pollStatus(requestId);
         }, 2000);
-
-        // Immediate first poll after a short delay
         setTimeout(function () {
           pollStatus(requestId);
         }, 800);
@@ -249,8 +242,6 @@
       }
     });
   }
-
-  // Confirm button support (optional element with id="btn-confirmar-deteccion")
   const btnConfirmar = document.getElementById("btn-confirmar-deteccion");
   if (btnConfirmar) {
     btnConfirmar.addEventListener("click", async function () {

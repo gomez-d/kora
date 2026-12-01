@@ -24,10 +24,6 @@ from app.clients.redis_client import redis_client
 
 logger = logging.getLogger(__name__)
 
-# ---------------------------------------------------------------------------
-# Constants
-# ---------------------------------------------------------------------------
-
 MEMORY_KEY_PREFIX = "ai:conversation:"
 MEMORY_TTL_SECONDS = 60 * 60 * 6  # 6 hours
 MAX_HISTORY_TURNS = 12  # user+assistant pairs roughly
@@ -38,8 +34,6 @@ DISCLAIMER = (
     "nutricional personalizado de un profesional de la salud. "
     "Consulta siempre a un médico o nutricionista colegiado."
 )
-
-# Patterns that strongly suggest the user is asking for medical diagnosis
 MEDICAL_DIAGNOSIS_PATTERNS = [
     r"\b(diagn[oó]stic\w*|enfermedad|patolog[ií]a)\b",
     r"\b(tengo|padecer?|sufro de)\s+(diabetes|hipertensi[oó]n|anemia|cancer|c[aá]ncer)\b",
@@ -180,8 +174,6 @@ class ConversationMemory:
     ) -> None:
         if not conversation_id:
             return
-
-        # Normalizar los mensajes para evitar guardar objetos no serializables.
         user_message = str(user_message)
         assistant_message = str(assistant_message)
 
@@ -255,14 +247,10 @@ class LLMService:
                     "message": "prompt is required and must be a non-empty string.",
                 },
             }
-
-        # Resolve conversation id
         conv_id = conversation_id or str(uuid4())
 
         if clear_memory:
             self.memory.clear(conv_id)
-
-        # Guardrails – early rejection without calling the model
         if _looks_like_medical_diagnosis_request(prompt):
             safe_reply = (
                 "Entiendo tu preocupación, pero no puedo realizar diagnósticos médicos "
@@ -302,8 +290,6 @@ class LLMService:
                     "model_called": False,
                 },
             }
-
-        # Load memory if no explicit history was provided
         effective_history = history if history is not None else self.memory.load(conv_id)
 
         system_prompt = _build_system_prompt(user_context)
@@ -336,8 +322,6 @@ class LLMService:
                     "message": f"{type(exc).__name__}: {exc}",
                 },
             }
-
-        # Persist turn in memory
         self.memory.append(conv_id, prompt, response_text)
 
         return {

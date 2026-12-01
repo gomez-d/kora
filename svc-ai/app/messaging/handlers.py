@@ -214,8 +214,6 @@ def handle_food_recognition(event):
         _publish_result(failed)
         _store_status_in_redis(request_id, "failed", error)
         return {"status": "failed", "error": error}
-
-    # Normalize result to Kora contract
     detections = analysis.get("detections", []) if isinstance(analysis, dict) else []
     success = analysis.get("success", True) if isinstance(analysis, dict) else True
 
@@ -238,8 +236,6 @@ def handle_food_recognition(event):
     )
     _publish_result(completed)
     _store_status_in_redis(request_id, "completed", result)
-
-    # Optional: try to persist in unstructured data service
     _try_store_ai_result(request_id, user_id, "food_recognition", result)
 
     logger.info(
@@ -338,8 +334,6 @@ def handle_llm_recommendation(event):
         _publish_result(failed)
         _store_status_in_redis(request_id, "failed", error)
         return {"status": "failed", "error": error}
-
-    # Successful structured result
     completed = _build_completed_event(
         request_id, "llm_recommendation", user_id, result
     )
@@ -392,7 +386,6 @@ def _try_store_ai_result(request_id, user_id, operation, result):
 class HandlerRegistry:
     def __init__(self):
         self._handlers = {}
-        # Register default handlers for V3 stories
         self.register("food_recognition", handle_food_recognition)
         self.register("llm_recommendation", handle_llm_recommendation)
 

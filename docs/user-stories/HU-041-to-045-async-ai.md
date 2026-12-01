@@ -1,51 +1,51 @@
-# HU-041 a HU-045 — Procesamiento asíncrono de IA (Versión 3)
+# HU-041 to HU-045 — Asynchronous AI Processing 
 
-## Resumen
+## Summary
 
-Estas historias evolucionan la integración de IA de síncrona a asíncrona mediante Redis Streams, manteniendo la arquitectura oficial de Kora.
+These user stories evolve the AI integration from synchronous to asynchronous processing through Redis Streams, while preserving Kora's official architecture.
 
-| HU | Descripción |
-|----|-------------|
-| HU-041 | Migrar IA a procesamiento asíncrono (negocio publica → Redis → IA) |
-| HU-042 | Identificación de alimentos asíncrona con estado consultable |
-| HU-043 | Integración del modelo ML existente (YOLO + CLIP) dentro del worker |
-| HU-044 | Integración asíncrona con LLM (Groq) |
-| HU-045 | Confirmación de alimentos identificados por el usuario |
+| HU | Description |
+|---|---|
+| HU-041 | Migrate AI to asynchronous processing (Business Service → Redis → AI Service) |
+| HU-042 | Asynchronous food recognition with queryable processing status |
+| HU-043 | Integrate the existing ML model (YOLO + CLIP) into the worker |
+| HU-044 | Asynchronous LLM integration (Groq) |
+| HU-045 | User confirmation of identified foods |
 
-## Flujo implementado
+## Implemented Workflow
 
+```text
+User → Frontend
+     → API Gateway
+     → Business Microservice
+          ↓ publish (ai.processing.requested)
+       Redis Stream: ai:requests
+          ↓ consume
+       AI Microservice (worker)
+          ↓ VisionClient / LLMClient
+          ↓ publish (ai.processing.completed | failed)
+       Redis Stream: ai:results
+          + Redis key: ai:status:{request_id} (polling)
 ```
-Usuario → Frontend
-       → API Gateway
-       → Microservicio de negocio
-            ↓ publish (ai.processing.requested)
-         Redis Stream: ai:requests
-            ↓ consume
-         Microservicio de IA (worker)
-            ↓ VisionClient / LLMClient
-            ↓ publish (ai.processing.completed | failed)
-         Redis Stream: ai:results
-            + Redis key: ai:status:{request_id}  (polling)
-```
 
-## Endpoints nuevos / actualizados
+## New / Updated Endpoints
 
-### Microservicio de negocio
+### Business Microservice
 
-| Método | Ruta | Descripción |
-|--------|------|-------------|
-| POST | `/nutrition/food-recognition/` | Sube imagen → 202 + `request_id` |
-| GET  | `/nutrition/ai-requests/{request_id}/status/` | Estado y resultado |
-| POST | `/nutrition/food-recognition/{request_id}/confirm/` | Confirmar / rechazar detecciones (HU-045) |
-| POST | `/nutrition/ai/recommendations/` | Solicitud asíncrona de LLM |
+| Method | Route | Description |
+|---|---|---|
+| POST | `/nutrition/food-recognition/` | Uploads an image → 202 + `request_id` |
+| GET | `/nutrition/ai-requests/{request_id}/status/` | Retrieves processing status and results |
+| POST | `/nutrition/food-recognition/{request_id}/confirm/` | Confirms or rejects detections (HU-045) |
+| POST | `/nutrition/ai/recommendations/` | Asynchronous LLM request |
 
-### Microservicio de IA
+### AI Microservice
 
-- Worker (`python worker.py`) consume `ai:requests` y despacha a handlers:
-  - `food_recognition` → VisionClient (modelo ML)
+- Worker (`python worker.py`) consumes `ai:requests` and dispatches requests to the appropriate handlers:
+  - `food_recognition` → VisionClient (ML model)
   - `llm_recommendation` → LLMClient (Groq)
 
-## Contrato de evento de solicitud
+## Request Event Contract
 
 ```json
 {
@@ -61,9 +61,9 @@ Usuario → Frontend
 }
 ```
 
-## Estado en Redis
+## Redis Status
 
-Clave: `ai:status:{request_id}` (TTL 24h)
+Key: `ai:status:{request_id}` (TTL: 24 hours)
 
 ```json
 {
@@ -75,46 +75,46 @@ Clave: `ai:status:{request_id}` (TTL 24h)
 }
 ```
 
-## Confirmación (HU-045)
+## User Confirmation (HU-045)
 
-Solo los resultados con `confirmed: true` deben usarse para registrar consumo. El endpoint de confirmación permite:
+Only results with `confirmed: true` can be used to register food consumption. The confirmation endpoint supports:
 
-- `action: "confirm"` + opcional `confirmed_foods`
+- `action: "confirm"` + optional `confirmed_foods`
 - `action: "reject"`
 
-## Pruebas
+## Tests
 
-- `svc-ai/tests/test_handlers.py` — handlers de food_recognition y llm_recommendation
-- `svc-ai/tests/test_consumer.py` — consumer Redis
-- `svc-business/nutrition/tests/test_food_recognition.py` — endpoint de reconocimiento
-- `svc-business/nutrition/tests/test_recognition_async.py` — status, confirm y LLM async
+- `svc-ai/tests/test_handlers.py` — Tests for food_recognition and llm_recommendation handlers.
+- `svc-ai/tests/test_consumer.py` — Redis consumer tests.
+- `svc-business/nutrition/tests/test_food_recognition.py` — Food recognition endpoint tests.
+- `svc-business/nutrition/tests/test_recognition_async.py` — Status, confirmation, and asynchronous LLM tests.
 
-## Notas de arquitectura
+## Architecture Notes
 
-- Se respeta la arquitectura fija: negocio ↔ Redis ↔ IA.
-- El modelo ML y el LLM permanecen encapsulados en el Microservicio de IA.
-- La imagen se comparte mediante volumen Docker (`ai_images`).
-- El Frontend no llama directamente al modelo ni a Redis.
+- The established architecture is preserved: Business Microservice ↔ Redis ↔ AI Microservice.
+- The ML model and LLM remain encapsulated within the AI Microservice.
+- Images are shared through a Docker volume (`ai_images`).
+- The Frontend does not communicate directly with the model or Redis.
 
 ---
 
-## Mejora profesional del módulo conversacional / LLM (sin tocar visión)
+## Professional Improvements to the Conversational / LLM Module (Vision Unchanged)
 
-### Componentes nuevos / mejorados
+### New / Improved Components
 
-| Componente | Responsabilidad |
-|------------|-----------------|
-| `app/clients/llm_client.py` | Cliente profesional (system + history + temperature + max_tokens) |
-| `app/services/llm_service.py` | Orquestación: prompt engineering, contexto de usuario, memoria Redis, guardrails, resultado estructurado |
-| Handler `llm_recommendation` | Usa `LLMService` y publica el resultado estructurado |
-| Endpoint negocio `POST /nutrition/ai/recommendations/` | Acepta `prompt`, `conversation_id`, `user_context`, `history`, `clear_memory` |
+| Component | Responsibility |
+|---|---|
+| `app/clients/llm_client.py` | Production-ready client (system prompt + history + temperature + max_tokens) |
+| `app/services/llm_service.py` | Orchestration: prompt engineering, user context, Redis memory, guardrails, and structured output |
+| `llm_recommendation` handler | Uses `LLMService` and publishes structured results |
+| Business endpoint `POST /nutrition/ai/recommendations/` | Accepts `prompt`, `conversation_id`, `user_context`, `history`, and `clear_memory` |
 
-### Payload de ejemplo (negocio → Redis → IA)
+### Example Payload (Business → Redis → AI)
 
 ```json
 {
-  "prompt": "¿Qué desayuno me recomiendas?",
-  "conversation_id": "opcional-para-continuar-chat",
+  "prompt": "What do you recommend for breakfast?",
+  "conversation_id": "optional-for-continuing-chat",
   "user_context": {
     "sex": "female",
     "age": 29,
@@ -128,15 +128,15 @@ Solo los resultados con `confirmed: true` deben usarse para registrar consumo. E
 }
 ```
 
-### Resultado estructurado (status completed)
+### Structured Result (Completed Status)
 
 ```json
 {
   "success": true,
   "type": "llm",
   "conversation_id": "uuid",
-  "response": "Texto de la respuesta...",
-  "disclaimer": "Esta información es solo orientativa...",
+  "response": "Response text...",
+  "disclaimer": "This information is for guidance purposes only...",
   "meta": {
     "model_called": true,
     "history_turns_used": 4,
@@ -146,10 +146,11 @@ Solo los resultados con `confirmed: true` deben usarse para registrar consumo. E
 }
 ```
 
-### Guardrails incluidos
-- Redirección automática si se detecta petición de diagnóstico médico o recetas.
-- Rechazo amable de temas fuera de dominio (finanzas, programación, etc.).
-- Disclaimer siempre presente.
-- Memoria de conversación en Redis (TTL 6 h) por `conversation_id`.
+### Included Guardrails
 
-La parte de visión / identificación de alimentos **no se modificó**.
+- Automatic redirection when requests for medical diagnoses or prescriptions are detected.
+- Polite refusal of out-of-domain topics (finance, programming, etc.).
+- Disclaimer always included.
+- Redis conversation memory (6-hour TTL) keyed by `conversation_id`.
+
+**The vision / food recognition component was not modified.**
