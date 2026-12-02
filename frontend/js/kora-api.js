@@ -314,8 +314,32 @@
     return refreshSession();
   }
 
-  async function listFoods() {
-    return request(cfg().endpoints.foods, { method: "GET" });
+  function withQuery(path, params) {
+    if (!params) return path;
+    var q = [];
+    Object.keys(params).forEach(function (key) {
+      var val = params[key];
+      if (val !== undefined && val !== null && val !== "") {
+        q.push(encodeURIComponent(key) + "=" + encodeURIComponent(val));
+      }
+    });
+    if (!q.length) return path;
+    return path + (path.indexOf("?") >= 0 ? "&" : "?") + q.join("&");
+  }
+
+  /** Normalize list responses (array or paginated { results }). */
+  function asList(data) {
+    if (!data) return [];
+    if (Array.isArray(data)) return data;
+    if (Array.isArray(data.results)) return data.results;
+    if (Array.isArray(data.data)) return data.data;
+    return [];
+  }
+
+  async function listFoods(params) {
+    return request(withQuery(cfg().endpoints.foods, params || {}), {
+      method: "GET"
+    });
   }
 
   async function createFood(payload) {
@@ -325,8 +349,9 @@
     });
   }
 
-  async function listNutritionalProfiles() {
-    return request(cfg().endpoints.nutritionalProfiles, {
+  async function listNutritionalProfiles(userId) {
+    var params = userId ? { user_id: userId } : {};
+    return request(withQuery(cfg().endpoints.nutritionalProfiles, params), {
       method: "GET"
     });
   }
@@ -338,54 +363,126 @@
     });
   }
 
-  async function processLlm(prompt) {
-    var res = await fetch(
-      cfg().AI_BASE + cfg().endpoints.llmProcess,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type: "llm", prompt: prompt })
-      }
-    );
-
-    var data = await res.json().catch(function () {
-      return {};
+  async function updateNutritionalProfile(profileId, payload) {
+    var path = cfg().endpoints.nutritionalProfiles + profileId + "/";
+    return request(path, {
+      method: "PATCH",
+      json: payload
     });
-
-    if (!res.ok) {
-      var err = new Error(data.error || data.detail || "Error LLM");
-      err.status = res.status;
-      err.data = data;
-      throw err;
-    }
-
-    return data;
   }
 
-  async function analyzeVision(file) {
+  async function listConsumptions(params) {
+    return request(withQuery(cfg().endpoints.consumptions, params || {}), {
+      method: "GET"
+    });
+  }
+
+  async function createConsumption(payload) {
+    return request(cfg().endpoints.consumptions, {
+      method: "POST",
+      json: payload
+    });
+  }
+
+  async function getNutritionalProgress(params) {
+    return request(
+      withQuery(cfg().endpoints.nutritionalProgress, params || {}),
+      { method: "GET" }
+    );
+  }
+
+  async function findFoodByName(name) {
+    if (!name) return null;
+    var data = await listFoods({ search: name, ordering: "name" });
+    var list = asList(data);
+    var needle = String(name).trim().toLowerCase();
+    var exact = list.find(function (f) {
+      return (f.name || "").toLowerCase() === needle;
+    });
+    return exact || list[0] || null;
+  }
+
+  /**
+   * Request async LLM recommendation (HU-044).
+   * POST /api/business/ai/recommendations/ → 202 { request_id, status }
+   */
+  async function requestLlmRecommendation(payload) {
+    return request(cfg().endpoints.llmRecommendations, {
+      method: "POST",
+      json: payload || {}
+    });
+  }
+
+  /**
+   * Poll AI request status (shared by LLM and food recognition).
+   * GET /api/business/ai-requests/{requestId}/status/
+   */
+  async function getAiRequestStatus(requestId) {
+    var path = cfg().endpoints.aiRequestStatus +
+      encodeURIComponent(requestId) + "/status/";
+    return request(path, { method: "GET" });
+  }
+
+  /**
+   * Submit image for async food recognition (HU-042 / HU-045).
+   * POST /api/business/food-recognition/ (multipart)
+   */
+  async function requestFoodRecognition(file) {
     var form = new FormData();
     form.append("image", file);
 
-    var res = await fetch(
-      cfg().AI_BASE + cfg().endpoints.visionAnalyze,
-      {
-        method: "POST",
-        body: form
-      }
-    );
+    // Use low-level fetch so we can send multipart without forcing JSON
+    var headers = {};
+    var token = getToken();
+    if (token) headers["Authorization"] = "Bearer " + token;
 
-    var data = await res.json().catch(function () {
-      return {};
+    var response = await fetch(url(cfg().endpoints.foodRecognition), {
+      method: "POST",
+      headers: headers,
+      body: form
     });
 
-    if (!res.ok) {
-      var err = new Error(data.error || data.detail || "Error visión");
-      err.status = res.status;
+    var text = await response.text();
+    var data = null;
+    if (text) {
+      try { data = JSON.parse(text); } catch (e) { data = { raw: text }; }
+    }
+
+    if (!response.ok) {
+      var err = new Error(getSafeErrorMessage(response.status, data));
+      err.status = response.status;
       err.data = data;
       throw err;
     }
-
     return data;
+  }
+
+  /**
+   * Confirm or reject food recognition result (HU-045).
+   * POST /api/business/food-recognition/{requestId}/confirm/
+   */
+  async function confirmFoodRecognition(requestId, payload) {
+    var path = cfg().endpoints.foodRecognitionConfirm +
+      encodeURIComponent(requestId) + "/confirm/";
+    return request(path, {
+      method: "POST",
+      json: payload || { action: "confirm" }
+    });
+  }
+
+  /**
+   * Legacy-compatible helpers that now go through the gateway.
+   * Prefer requestLlmRecommendation + getAiRequestStatus for the async flow.
+   */
+  async function processLlm(prompt) {
+    return request(cfg().endpoints.aiProcess, {
+      method: "POST",
+      json: { type: "llm", prompt: prompt }
+    });
+  }
+
+  async function analyzeVision(file) {
+    return requestFoodRecognition(file);
   }
 
   async function listFoodCategories() {
@@ -404,6 +501,7 @@
   global.KoraApi = {
     url: url,
     request: request,
+    asList: asList,
     getToken: getToken,
     getRefreshToken: getRefreshToken,
     getUser: getUser,
@@ -419,10 +517,21 @@
     logout: logout,
     listFoods: listFoods,
     createFood: createFood,
+    findFoodByName: findFoodByName,
     listFoodCategories: listFoodCategories,
     createFoodCategory: createFoodCategory,
     listNutritionalProfiles: listNutritionalProfiles,
     createNutritionalProfile: createNutritionalProfile,
+    updateNutritionalProfile: updateNutritionalProfile,
+    listConsumptions: listConsumptions,
+    createConsumption: createConsumption,
+    getNutritionalProgress: getNutritionalProgress,
+    // Async AI (preferred)
+    requestLlmRecommendation: requestLlmRecommendation,
+    getAiRequestStatus: getAiRequestStatus,
+    requestFoodRecognition: requestFoodRecognition,
+    confirmFoodRecognition: confirmFoodRecognition,
+    // Legacy names (now gateway-routed)
     processLlm: processLlm,
     analyzeVision: analyzeVision
   };

@@ -4,10 +4,20 @@
 (function () {
   "use strict";
 
-  const BUSINESS_BASE =
-    (window.KoraConfig && window.KoraConfig.BUSINESS_BASE) ||
-    window.KORA_BUSINESS_BASE_URL ||
-    "/api/business";
+  // Align with gateway: /api/business/* → svc-business /api/*
+  // Correct paths (NO /nutrition/ prefix):
+  //   POST /api/business/food-recognition/
+  //   GET  /api/business/ai-requests/{id}/status/
+  //   POST /api/business/food-recognition/{id}/confirm/
+  const cfg = window.KoraConfig || {};
+  const API_BASE = (cfg.API_BASE || "").replace(/\/$/, "");
+  const ENDPOINTS = cfg.endpoints || {};
+  const FOOD_RECOGNITION_URL =
+    API_BASE + (ENDPOINTS.foodRecognition || "/api/business/food-recognition/");
+  const STATUS_BASE =
+    API_BASE + (ENDPOINTS.aiRequestStatus || "/api/business/ai-requests/");
+  const CONFIRM_BASE =
+    API_BASE + (ENDPOINTS.foodRecognitionConfirm || "/api/business/food-recognition/");
 
   const fileInput = document.getElementById("alimento-file");
   const previewBox = document.getElementById("alimento-preview");
@@ -32,11 +42,18 @@
   let isConfirmed = false;
 
   function authHeaders() {
-    const token =
-      (window.KoraAuth && window.KoraAuth.getAccessToken && window.KoraAuth.getAccessToken()) ||
-      localStorage.getItem("kora_access_token") ||
-      sessionStorage.getItem("kora_access_token") ||
-      "";
+    let token = "";
+    if (window.KoraApi && typeof window.KoraApi.getToken === "function") {
+      token = window.KoraApi.getToken() || "";
+    }
+    if (!token) {
+      try {
+        token =
+          sessionStorage.getItem("kora_access_token") ||
+          localStorage.getItem("kora_access_token") ||
+          "";
+      } catch (e) {}
+    }
     const headers = {};
     if (token) headers["Authorization"] = "Bearer " + token;
     return headers;
@@ -144,7 +161,7 @@
   async function pollStatus(requestId) {
     try {
       const response = await fetch(
-        BUSINESS_BASE + "/nutrition/ai-requests/" + requestId + "/status/",
+        STATUS_BASE + encodeURIComponent(requestId) + "/status/",
         { method: "GET", headers: authHeaders() }
       );
       if (response.status === 404) {
@@ -226,7 +243,7 @@
       try {
         const formData = new FormData();
         formData.append("image", selectedFile);
-        const response = await fetch(BUSINESS_BASE + "/nutrition/food-recognition/", {
+        const response = await fetch(FOOD_RECOGNITION_URL, {
           method: "POST",
           headers: authHeaders(),
           body: formData,
@@ -268,7 +285,7 @@
       btnConfirmar.disabled = true;
       try {
         const response = await fetch(
-          BUSINESS_BASE + "/nutrition/food-recognition/" + currentRequestId + "/confirm/",
+          CONFIRM_BASE + encodeURIComponent(currentRequestId) + "/confirm/",
           {
             method: "POST",
             headers: Object.assign({ "Content-Type": "application/json" }, authHeaders()),
@@ -310,7 +327,7 @@
       btnRechazar.disabled = true;
       try {
         const response = await fetch(
-          BUSINESS_BASE + "/nutrition/food-recognition/" + currentRequestId + "/confirm/",
+          CONFIRM_BASE + encodeURIComponent(currentRequestId) + "/confirm/",
           {
             method: "POST",
             headers: Object.assign({ "Content-Type": "application/json" }, authHeaders()),

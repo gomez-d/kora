@@ -4,7 +4,7 @@
 
 Verify that the Kora AI chat uses the asynchronous processing flow:
 
-`Frontend → API Gateway → svc-business (POST /nutrition/ai/recommendations/) → Redis → svc-ai → Redis (status) → Frontend (polling)`
+`Frontend → API Gateway → svc-business (POST /api/business/ai/recommendations/) → Redis → svc-ai → Redis (status) → Frontend (polling)`
 
 Also verify that conversation context and the medical disclaimer are preserved.
 
@@ -23,11 +23,11 @@ Also verify that conversation context and the medical disclaimer are preserved.
 1. Open the chat panel (button "Talk to Kora AI").
 2. Send a valid message, for example: `What healthy breakfast would you recommend?`.
 3. Expected: the loading message "Thinking..." is displayed.
-4. In Network: `POST /api/business/nutrition/ai/recommendations/` returns **202** with `request_id` and `status: processing`.
+4. In Network: `POST /api/business/ai/recommendations/` returns **202** with `request_id` and `status: processing`.
 
 ### 2. Pending Processing and Polling
 
-1. After receiving the 202 response, the frontend periodically sends requests to `GET /api/business/nutrition/ai-requests/{request_id}/status/`.
+1. After receiving the 202 response, the frontend periodically sends requests to `GET /api/business/ai-requests/{request_id}/status/`.
 2. While the status is `processing`, the loading message updates with the elapsed time in seconds.
 3. Expected: no long-running synchronous HTTP request remains open to `/ai/process`.
 

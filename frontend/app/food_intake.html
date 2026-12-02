@@ -239,39 +239,27 @@
 
     <script src="../js/plugins.js"></script>
     <script src="../js/main.js"></script>
+    <script src="../js/kora-config.js"></script>
+    <script src="../js/kora-api.js"></script>
+    <script src="../js/kora-session.js"></script>
     <script src="../js/kora-alerts.js"></script>
     <script src="../js/kora-vision.js"></script>
     <script src="../js/kora-llm.js"></script>
-
+    <script src="../js/kora-nutrition.js"></script>
     <script>
-    
+        if (window.KoraSession) { KoraSession.requireAuth(); }
         (function () {
-            const fecha = document.getElementById('alimento-fecha');
-            const hora = document.getElementById('alimento-hora');
-            if (fecha && !fecha.value) {
-                const now = new Date();
-                fecha.value = now.toISOString().slice(0, 10);
-            }
-            if (hora && !hora.value) {
-                const now = new Date();
-                hora.value = now.toTimeString().slice(0, 5);
-            }
-        })();
-
-        (function () {
-            const params = new URLSearchParams(window.location.search);
-            const name = params.get('name');
+            var fecha = document.getElementById("alimento-fecha");
+            var hora = document.getElementById("alimento-hora");
+            if (fecha && !fecha.value) fecha.value = new Date().toISOString().slice(0, 10);
+            if (hora && !hora.value) hora.value = new Date().toTimeString().slice(0, 5);
+            var params = new URLSearchParams(window.location.search);
+            var name = params.get("name");
             if (name) {
-                const input = document.getElementById('alimento-nombre');
-                if (input) input.value = decodeURIComponent(name);
+                var input = document.getElementById("alimento-nombre");
+                if (input && !input.value) input.value = decodeURIComponent(name);
             }
         })();
     </script>
-    <script src="../js/kora-config.js"></script>
-<script src="../js/kora-api.js"></script>
-<script src="../js/kora-session.js"></script>
-<script>
-    KoraSession.requireAuth();
-</script>
 </body>
 </html>
