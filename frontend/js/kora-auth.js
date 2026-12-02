@@ -96,7 +96,7 @@
       setLoading(button, true, "Creando cuenta...", "Crear cuenta");
 
       try {
-        var result = await KoraApi.registerUser({
+        await KoraApi.registerUser({
           email: email.trim(),
           password: password,
           first_name: firstName.trim(),
@@ -104,13 +104,22 @@
           date_of_birth: dateOfBirth
         });
 
-        var userData = (result && result.data) || result;
+        // Registration does not return JWT — log in immediately so the
+        // nutritional profile step can call authenticated business APIs.
+        var loginResult = await KoraApi.loginUser(email.trim(), password);
+        var session = (loginResult && loginResult.data) || loginResult;
 
-        if (userData && userData.user) {
-          userData = userData.user;
+        if (!session || !session.access || !session.refresh) {
+          throw new Error(
+            "Cuenta creada, pero no se pudo iniciar sesión automáticamente. Inicia sesión manualmente."
+          );
         }
 
-        KoraApi.setSession(userData, null, null);
+        KoraApi.setSession(
+          { user_id: session.user_id },
+          session.access,
+          session.refresh
+        );
 
         showMessage(msg, "Cuenta creada correctamente. Redirigiendo...", "success");
 

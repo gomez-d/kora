@@ -548,7 +548,23 @@ class ConsumptionRecordView(APIView):
                 status=503
             )
 
-        serializer = ConsumptionRecordSerializer(data=request.data)
+        # HU-045: AI-origin consumption must reference a confirmed recognition.
+        recognition_request_id = request.data.get("recognition_request_id")
+        if recognition_request_id:
+            validation_error = self._validate_ai_confirmation(
+                recognition_request_id,
+                request.user.user_id,
+            )
+            if validation_error is not None:
+                return validation_error
+
+        payload = {
+            k: v
+            for k, v in request.data.items()
+            if k != "recognition_request_id"
+        }
+
+        serializer = ConsumptionRecordSerializer(data=payload)
 
         serializer.is_valid(raise_exception=True)
         serializer.save(user_id=user_uuid)
@@ -557,6 +573,122 @@ class ConsumptionRecordView(APIView):
             serializer.data,
             status=201
         )
+
+    def _validate_ai_confirmation(self, request_id, user_id):
+        """Ensure the AI recognition was confirmed by the same user (HU-045)."""
+        import json
+        import logging
+
+        import redis
+        from clients.redis_client import redis_client
+
+        logger = logging.getLogger(__name__)
+        key = f"ai:status:{request_id}"
+
+        try:
+            raw = redis_client.get(key)
+        except redis.RedisError:
+            logger.exception(
+                "Redis error while validating AI confirmation for consumption."
+            )
+            return Response(
+                {
+                    "success": False,
+                    "code": "status_unavailable",
+                    "message": "Unable to verify AI recognition confirmation.",
+                },
+                status=503,
+            )
+
+        if raw is None:
+            return Response(
+                {
+                    "success": False,
+                    "code": "recognition_not_found",
+                    "message": "No AI recognition found for the given recognition_request_id.",
+                },
+                status=400,
+            )
+
+        try:
+            data = json.loads(raw)
+        except (TypeError, json.JSONDecodeError):
+            return Response(
+                {
+                    "success": False,
+                    "code": "invalid_status_payload",
+                    "message": "Stored AI recognition status is corrupted.",
+                },
+                status=500,
+            )
+
+        if data.get("user_id") != str(user_id):
+            return Response(
+                {
+                    "success": False,
+                    "code": "recognition_forbidden",
+                    "message": "The AI recognition does not belong to the authenticated user.",
+                },
+                status=403,
+            )
+
+        if data.get("status") != "completed":
+            return Response(
+                {
+                    "success": False,
+                    "code": "recognition_not_ready",
+                    "message": "AI recognition is not completed yet.",
+                    "current_status": data.get("status"),
+                },
+                status=400,
+            )
+
+        result = data.get("result") or {}
+        if not isinstance(result, dict):
+            return Response(
+                {
+                    "success": False,
+                    "code": "invalid_result",
+                    "message": "Stored AI recognition result is invalid.",
+                },
+                status=500,
+            )
+
+        if result.get("user_action") == "rejected" or result.get("confirmed") is False:
+            return Response(
+                {
+                    "success": False,
+                    "code": "recognition_rejected",
+                    "message": "This AI recognition was rejected and cannot be used to register consumption.",
+                },
+                status=400,
+            )
+
+        if not result.get("confirmed"):
+            return Response(
+                {
+                    "success": False,
+                    "code": "recognition_not_confirmed",
+                    "message": (
+                        "AI recognition results must be confirmed before "
+                        "they can be used to register consumption."
+                    ),
+                },
+                status=400,
+            )
+
+        confirmed_foods = result.get("confirmed_foods") or []
+        if not isinstance(confirmed_foods, list) or len(confirmed_foods) == 0:
+            return Response(
+                {
+                    "success": False,
+                    "code": "no_confirmed_foods",
+                    "message": "The confirmed recognition has no foods available for consumption.",
+                },
+                status=400,
+            )
+
+        return None
 
 
 class ConsumptionRecordDetailView(APIView):

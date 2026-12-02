@@ -148,14 +148,16 @@
     <script src="../js/plugins.js"></script>
     <script src="../js/main.js"></script>
     <script src="../js/kora-config.js"></script>
-<script src="../js/kora-api.js"></script>
-<script src="../js/kora-session.js"></script>
-    <script src="../js/kora-llm.js"></script>
+    <script src="../js/kora-api.js"></script>
+    <script src="../js/kora-session.js"></script>
     <script src="../js/kora-alerts.js"></script>
 
-<script>
-    KoraSession.requireAuth();
-</script>
+    <script src="../js/kora-llm.js"></script>
+    <script src="../js/food_catalog.js"></script>
+    <script src="../js/kora-nutrition.js"></script>
+    <script>
+        if (window.KoraSession) { KoraSession.requireAuth(); }
+    </script>
 </body>
 </html>
 

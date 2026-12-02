@@ -559,7 +559,7 @@ class AIService:
                     logger.exception(
                         "Unexpected error recording invalid vision result"
                     )
-
+                
             return {
                 "success": False,
                 "type": "food_recognition",
@@ -568,6 +568,7 @@ class AIService:
                     "message": str(exc)
                 }
             }
+        result["type"] = "food_recognition"
 
         if request_id is not None and processing_started:
             try:

@@ -314,6 +314,28 @@ class FoodRecognitionConfirmView(APIView):
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
+        # Prevent re-confirming or confirming after rejection
+        previous_action = result.get("user_action")
+        if previous_action == "rejected":
+            return Response(
+                {
+                    "success": False,
+                    "code": "already_rejected",
+                    "message": "This recognition was already rejected and cannot be confirmed.",
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+        if previous_action == "confirmed" and request.data.get("action", "confirm") == "confirm":
+            return Response(
+                {
+                    "success": False,
+                    "code": "already_confirmed",
+                    "message": "This recognition was already confirmed.",
+                    "confirmed_foods": result.get("confirmed_foods", []),
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+
         action = request.data.get("action", "confirm")
         confirmed_foods = request.data.get("confirmed_foods")
 
@@ -336,8 +358,82 @@ class FoodRecognitionConfirmView(APIView):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
+            if len(confirmed_foods) == 0:
+                return Response(
+                    {
+                        "success": False,
+                        "code": "empty_confirmed_foods",
+                        "message": "confirmed_foods cannot be empty. Use action 'reject' to discard detections.",
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            validated = []
+            for idx, item in enumerate(confirmed_foods):
+                if not isinstance(item, dict):
+                    return Response(
+                        {
+                            "success": False,
+                            "code": "invalid_food_item",
+                            "message": f"Item at index {idx} must be an object with 'food' and optional 'confidence'.",
+                        },
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+
+                food_name = item.get("food")
+                if not isinstance(food_name, str) or not food_name.strip():
+                    return Response(
+                        {
+                            "success": False,
+                            "code": "invalid_food_name",
+                            "message": f"Item at index {idx} has an empty or invalid food name.",
+                        },
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+
+                food_name = food_name.strip()
+                if len(food_name) > 200:
+                    return Response(
+                        {
+                            "success": False,
+                            "code": "invalid_food_name",
+                            "message": f"Item at index {idx} has a food name that is too long.",
+                        },
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+
+                confidence = item.get("confidence", 1.0)
+                if confidence is None:
+                    confidence = 1.0
+                try:
+                    confidence = float(confidence)
+                except (TypeError, ValueError):
+                    return Response(
+                        {
+                            "success": False,
+                            "code": "invalid_confidence",
+                            "message": f"Item at index {idx} has a non-numeric confidence.",
+                        },
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+
+                if confidence < 0.0 or confidence > 1.0:
+                    return Response(
+                        {
+                            "success": False,
+                            "code": "invalid_confidence",
+                            "message": f"Item at index {idx} has confidence outside the range [0, 1].",
+                        },
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+
+                validated.append({
+                    "food": food_name,
+                    "confidence": confidence,
+                })
+
             result["confirmed"] = True
-            result["confirmed_foods"] = confirmed_foods
+            result["confirmed_foods"] = validated
             result["user_action"] = "confirmed"
 
         else:

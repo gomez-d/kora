@@ -44,9 +44,9 @@ class BusinessRbacAuthorizationTests(APITestCase):
             serving_unit="G",
         )
 
+        
         self.profile_a = NutritionalProfile.objects.create(
             user_id=self.user_a_id,
-            date_of_birth="2000-01-01",
             sex="FEMALE",
             weight=60.00,
             height=165.00,
@@ -55,12 +55,12 @@ class BusinessRbacAuthorizationTests(APITestCase):
 
         self.profile_b = NutritionalProfile.objects.create(
             user_id=self.user_b_id,
-            date_of_birth="1998-05-15",
             sex="MALE",
             weight=75.00,
             height=178.00,
             activity_level="MODERATE",
         )
+
 
         self.consumption_a = ConsumptionRecord.objects.create(
             user_id=self.user_a_id,

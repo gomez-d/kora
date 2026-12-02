@@ -70,7 +70,7 @@
 
                         <div class="s-alimento__field">
                             <label for="profile-age">Edad</label>
-                            <input type="number" id="profile-age" name="age" class="s-alimento__input" min="1" max="120" required>
+                            <input type="number" id="profile-age" name="age" class="s-alimento__input" min="1" max="120">
                         </div>
 
                         <div class="s-alimento__field">
@@ -117,6 +117,7 @@
                         </div>
 
                         <div class="s-alimento__footer-actions">
+                            <p id="profile-message" class="s-alimento__hint" role="status"></p>
                             <button type="submit" class="s-alimento__btn s-alimento__btn--registrar">Guardar cambios</button>
                             <button type="button" id="btn-edit-toggle" class="s-alimento__btn s-alimento__btn--secondary">Editar perfil</button>
                         </div>
@@ -142,43 +143,13 @@
 
     <script src="../js/plugins.js"></script>
     <script src="../js/main.js"></script>
-
-    <script src="../js/kora-llm.js"></script>
-    <script>
-
-    </script>
-
-    <script>
-    (function () {
-        var form = document.getElementById("form-perfil-nutricional");
-        if (!form || !window.KoraApi) return;
-        form.addEventListener("submit", async function (e) {
-            e.preventDefault();
-            var user = KoraApi.getUser() || {};
-            var payload = {
-                user_id: user.user_id || user.id,
-                age: parseInt(document.getElementById("profile-age").value, 10),
-                sex: document.getElementById("profile-sex").value,
-                weight: document.getElementById("profile-weight").value,
-                height: document.getElementById("profile-height").value,
-                activity_level: document.getElementById("profile-activity").value,
-                nutrition_goal: document.getElementById("profile-goal").value
-            };
-            try {
-                await KoraApi.createNutritionalProfile(payload);
-                alert("Perfil guardado correctamente.");
-            } catch (err) {
-                alert(err.message || "No se pudo guardar el perfil.");
-            }
-        });
-    })();
-    </script>
     <script src="../js/kora-config.js"></script>
-<script src="../js/kora-api.js"></script>
-<script src="../js/kora-session.js"></script>
-
-<script>
-    KoraSession.requireAuth();
-</script>
+    <script src="../js/kora-api.js"></script>
+    <script src="../js/kora-session.js"></script>
+    <script src="../js/kora-llm.js"></script>
+    <script src="../js/kora-nutrition.js"></script>
+    <script>
+        if (window.KoraSession) { KoraSession.requireAuth(); }
+    </script>
 </body>
 </html>

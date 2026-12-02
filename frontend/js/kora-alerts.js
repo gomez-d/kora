@@ -8,6 +8,7 @@
             return;
         }
 
+        
         const allowedTypes = ["success", "error", "info", "notice"];
         const alertType = allowedTypes.includes(type) ? type : "info";
 
@@ -29,8 +30,6 @@
         alert.appendChild(paragraph);
         alert.appendChild(closeButton);
         container.appendChild(alert);
-
-        // Automatically remove the alert after 3 seconds.
         window.setTimeout(function () {
             alert.remove();
         }, 3000);
