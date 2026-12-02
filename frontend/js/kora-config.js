@@ -18,7 +18,7 @@
 (function (global) {
   "use strict";
 
-  // Prefer same-origin (works with nginx proxy). Fallback for local dev without proxy.
+  
   var API_BASE = (typeof global.KORA_API_BASE_URL === "string"
     ? global.KORA_API_BASE_URL
     : "").replace(/\/$/, "");
@@ -26,11 +26,11 @@
   global.KoraConfig = {
     API_BASE: API_BASE,
 
-    // Convenience base for business routes (used by llm / vision modules)
+    
     BUSINESS_BASE: (API_BASE + "/api/business").replace(/\/$/, ""),
 
     endpoints: {
-      // ── Identity (gateway /api/identity/users/* → identity /api/users/*)
+      
       identityHealth: "/api/identity/users/health/",
       register: "/api/identity/users/register/",
       login: "/api/identity/users/login/",
@@ -38,8 +38,9 @@
       logout: "/api/identity/users/logout/",
       passwordResetRequest: "/api/identity/users/password-reset/",
       passwordResetConfirm: "/api/identity/users/password-reset/confirm/",
+      userDetail: "/api/identity/users/users/", 
 
-      // ── Business (gateway /api/business/* → business /api/*)
+      
       businessHealth: "/api/business/health/",
       nutritionalProfiles: "/api/business/nutritional-profiles/",
       foods: "/api/business/foods/",
@@ -47,13 +48,13 @@
       consumptions: "/api/business/consumptions/",
       nutritionalProgress: "/api/business/nutritional-progress/",
 
-      // Async AI via business + Redis (correct paths – NO /nutrition/ prefix)
+      
       llmRecommendations: "/api/business/ai/recommendations/",
-      aiRequestStatus: "/api/business/ai-requests/",          // + {id}/status/
+      aiRequestStatus: "/api/business/ai-requests/",          
       foodRecognition: "/api/business/food-recognition/",
-      foodRecognitionConfirm: "/api/business/food-recognition/", // + {id}/confirm/
+      foodRecognitionConfirm: "/api/business/food-recognition/", 
 
-      // Direct AI through gateway (fallback only; prefer async business flow)
+      
       aiProcess: "/api/ai/process",
       aiVisionAnalyze: "/api/ai/vision/analyze"
     },
@@ -68,7 +69,7 @@
     }
   };
 
-  // Backwards-compatible globals
+  
   global.KORA_API_BASE_URL = global.KoraConfig.API_BASE;
   global.KORA_BUSINESS_BASE_URL = global.KoraConfig.BUSINESS_BASE;
 

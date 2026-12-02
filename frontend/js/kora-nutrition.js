@@ -13,7 +13,7 @@
   function cmFromMeters(m) {
     var n = parseFloat(m);
     if (isNaN(n)) return "";
-    return n > 3 ? n : Math.round(n * 1000) / 10; // 1.75 → 175
+    return n > 3 ? n : Math.round(n * 1000) / 10; 
   }
 
   function metersFromCm(cm) {
@@ -28,7 +28,7 @@
     el.style.color = isError ? "#c0392b" : "#2e7d32";
   }
 
-  // ── Nutritional profile page (app/nutritional_profile.html) ───────────
+  
   async function initNutritionalProfilePage() {
     var form = document.getElementById("form-perfil-nutricional");
     if (!form || !window.KoraApi) return;
@@ -39,7 +39,7 @@
     var msgEl = document.getElementById("profile-message");
     var profileId = null;
 
-    // Load existing profile
+    
     try {
       var data = await KoraApi.listNutritionalProfiles(userId);
       var list = KoraApi.asList(data);
@@ -54,7 +54,7 @@
         if (weightEl) weightEl.value = p.weight != null ? p.weight : "";
         if (heightEl) heightEl.value = cmFromMeters(p.height);
         if (activityEl) activityEl.value = p.activity_level || "";
-        // age is UI-only; restore from cache if present
+        
         try {
           var cached = JSON.parse(sessionStorage.getItem("kora_nutritional_profile") || "{}");
           var ageEl = document.getElementById("profile-age");
@@ -106,12 +106,12 @@
     });
   }
 
-  // ── Food intake (app/food_intake.html) ────────────────────────────────
+  
   function initFoodIntakePage() {
     var form = document.getElementById("form-registro-consumo");
     if (!form || !window.KoraApi) return;
 
-    // Hidden field for resolved food_id (from catalog or search)
+    
     var foodIdInput = document.getElementById("alimento-food-id");
     if (!foodIdInput) {
       foodIdInput = document.createElement("input");
@@ -120,7 +120,7 @@
       form.appendChild(foodIdInput);
     }
 
-    // Prefill food_id from query string if catalog passed it
+    
     try {
       var params = new URLSearchParams(window.location.search);
       if (params.get("food_id")) foodIdInput.value = params.get("food_id");
@@ -185,7 +185,7 @@
           ]
         };
 
-        // HU-045: attach confirmed recognition id if present
+        
         try {
           var rid = sessionStorage.getItem("kora_last_confirmed_recognition");
           if (rid && window.KoraVision && KoraVision.isConfirmed && KoraVision.isConfirmed()) {
@@ -203,7 +203,7 @@
 
         form.reset();
         foodIdInput.value = "";
-        // restore date/time defaults
+        
         if (fechaInput) fechaInput.value = new Date().toISOString().slice(0, 10);
         if (horaInput) horaInput.value = new Date().toTimeString().slice(0, 5);
       } catch (err) {
@@ -217,7 +217,7 @@
     });
   }
 
-  // ── History (app/food_intake_history.html) ────────────────────────────
+  
   async function initFoodIntakeHistoryPage() {
     var tbody = document.querySelector("#history-table tbody") ||
       document.getElementById("history-tbody");
@@ -250,7 +250,7 @@
       });
       var records = KoraApi.asList(data);
 
-      // Flatten items for display
+      
       var rows = [];
       records.forEach(function (rec) {
         var items = rec.consumption_items || rec.items || [];
@@ -331,7 +331,7 @@
     }
   }
 
-  // ── Summary / progress (app/nutritional_summary.html) ─────────────────
+  
   async function initNutritionalSummaryPage() {
     if (!window.KoraApi) return;
     if (!document.getElementById("sum-calories") &&
@@ -359,7 +359,7 @@
         end_date: iso(end)
       });
 
-      // Flexible mapping depending on backend shape
+      
       var totals = progress.totals || progress.consumed || progress.summary || progress;
       var goals = progress.goals || progress.target || {};
 
@@ -386,16 +386,64 @@
       if (barEl) barEl.style.width = pct + "%";
       if (pctEl) pctEl.textContent = pct + "%";
     } catch (err) {
-      // Soft fail: page may still show empty charts
+      
       console.warn("Nutritional progress:", err.message || err);
     }
   }
 
-  // ── Boot ──────────────────────────────────────────────────────────────
+  
+  async function initAccountSettingsPage() {
+    var nameEl = document.getElementById("account-name");
+    var emailEl = document.getElementById("account-email");
+    if (!nameEl && !emailEl) return;
+    if (!window.KoraApi) return;
+
+    var user = KoraApi.getUser() || {};
+    var displayName = [user.first_name, user.last_name].filter(Boolean).join(" ").trim();
+    var displayEmail = user.email || "";
+
+    if (nameEl && displayName) nameEl.textContent = displayName;
+    if (emailEl && displayEmail) emailEl.textContent = displayEmail;
+
+    try {
+      var detailResp = await KoraApi.getUserDetail(user.user_id || user.id);
+      var detail = (detailResp && detailResp.data) || detailResp || {};
+      if (detail.email) {
+        displayEmail = detail.email;
+        if (emailEl) emailEl.textContent = displayEmail;
+      }
+      var fullName = [detail.first_name, detail.last_name]
+        .filter(Boolean)
+        .join(" ")
+        .trim();
+      if (fullName) {
+        displayName = fullName;
+        if (nameEl) nameEl.textContent = displayName;
+      }
+      if (displayEmail || fullName) {
+        KoraApi.setSession(
+          Object.assign({}, user, {
+            email: displayEmail || user.email,
+            first_name: detail.first_name || user.first_name,
+            last_name: detail.last_name || user.last_name
+          }),
+          null,
+          null
+        );
+      }
+    } catch (err) {
+      console.warn("No se pudieron cargar los datos de cuenta:", err.message || err);
+      if (nameEl && !String(nameEl.textContent || "").trim()) nameEl.textContent = "—";
+      if (emailEl && !String(emailEl.textContent || "").trim()) emailEl.textContent = "—";
+    }
+  }
+
+  
   document.addEventListener("DOMContentLoaded", function () {
     initNutritionalProfilePage();
     initFoodIntakePage();
     initFoodIntakeHistoryPage();
     initNutritionalSummaryPage();
+    initAccountSettingsPage();
   });
 })();

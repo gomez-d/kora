@@ -1,8 +1,4 @@
 
-/**
- * kora-auth.js
- * Enlaza los formularios de login y registro con el API Gateway.
- */
 (function () {
   "use strict";
 
@@ -104,8 +100,8 @@
           date_of_birth: dateOfBirth
         });
 
-        // Registration does not return JWT — log in immediately so the
-        // nutritional profile step can call authenticated business APIs.
+        
+        
         var loginResult = await KoraApi.loginUser(email.trim(), password);
         var session = (loginResult && loginResult.data) || loginResult;
 
@@ -116,7 +112,12 @@
         }
 
         KoraApi.setSession(
-          { user_id: session.user_id },
+          {
+            user_id: session.user_id,
+            email: email.trim(),
+            first_name: firstName.trim(),
+            last_name: lastName.trim()
+          },
           session.access,
           session.refresh
         );
@@ -173,7 +174,8 @@
 
         KoraApi.setSession(
           {
-            user_id: session.user_id
+            user_id: session.user_id,
+            email: email.trim()
           },
           session.access,
           session.refresh

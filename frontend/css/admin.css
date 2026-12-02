@@ -1,32 +1,27 @@
-/* ============================================================
-   KORA — Admin panel styles
-   Independent visual layout with sidebar + top bar
-   ============================================================ */
 
 :root {
     --admin-sidebar-width: 260px;
     --admin-header-height: 72px;
-    --admin-bg: #f5f3ef;
-    --admin-sidebar-bg: #2f3d18;
-    --admin-sidebar-hover: #3d4f1f;
-    --admin-accent: #c93f1d;
-    --admin-green: #3a4a1c;
-    --admin-text: #2a2724;
-    --admin-muted: #6b6560;
-    --admin-card: #ffffff;
-    --admin-border: #e8e0d9;
-    --admin-success: #2d6a4f;
-    --admin-warning: #b45309;
-    --admin-danger: #9b2226;
-    --font-serif: "Cormorant Garamond", serif;
-    --font-sans: "Inter", sans-serif;
+    --admin-bg: var(--color-gray-2);
+    --admin-sidebar-bg: var(--color-4);
+    --admin-sidebar-hover: var(--color-3-dark);
+    --admin-accent: var(--color-1);
+    --admin-green: var(--color-4);
+    --admin-text: var(--color-gray-18);
+    --admin-muted: var(--color-gray-15);
+    --admin-card: var(--color-white);
+    --admin-border: var(--color-gray-5);
+    --admin-success: var(--color-4);
+    --admin-warning: var(--color-1-light);
+    --admin-danger: var(--color-error-content);
+    --font-serif: var(--font-2);
+    --font-sans: var(--font-3);
 }
 
-/* ---------- Layout shell ---------- */
 .admin-body {
     margin: 0;
     padding: 0;
-    font-family: var(--font-sans);
+    font-family: var(--font-3);
     background: var(--admin-bg);
     color: var(--admin-text);
     min-height: 100vh;
@@ -42,7 +37,7 @@
     width: var(--admin-sidebar-width);
     flex-shrink: 0;
     background: var(--admin-sidebar-bg);
-    color: #f5f5f0;
+    color: var(--color-gray-2);
     display: flex;
     flex-direction: column;
     position: fixed;
@@ -68,16 +63,16 @@
 }
 
 .admin-sidebar__brand-text {
-    font-family: var(--font-serif);
+    font-family: var(--font-2);
     font-size: 1.55rem;
     font-weight: 700;
     letter-spacing: 0.1em;
-    color: #fff;
+    color: var(--color-white);
 }
 
 .admin-sidebar__brand-sub {
     display: block;
-    font-family: var(--font-sans);
+    font-family: var(--font-3);
     font-size: 0.7rem;
     font-weight: 500;
     letter-spacing: 0.12em;
@@ -109,12 +104,12 @@
 
 .admin-sidebar__nav a:hover {
     background: var(--admin-sidebar-hover);
-    color: #fff;
+    color: var(--color-white);
 }
 
 .admin-sidebar__nav a.is-active {
-    background: rgba(201, 63, 29, 0.9);
-    color: #fff;
+    background: color-mix(in srgb, var(--color-1) 90%, transparent);
+    color: var(--color-white);
 }
 
 .admin-sidebar__nav a .nav-icon {
@@ -137,7 +132,7 @@
 }
 
 .admin-sidebar__footer a:hover {
-    color: #fff;
+    color: var(--color-white);
 }
 
 /* ---------- Main area ---------- */
@@ -154,14 +149,14 @@
     position: sticky;
     top: 0;
     z-index: 100;
-    background: #ffffff;
+    background: var(--color-white);
     border-bottom: 1px solid var(--admin-border);
     box-shadow: 0 1px 0 rgba(0, 0, 0, 0.03);
 }
 
 .admin-topbar__accent {
     height: 8px;
-    background: linear-gradient(to right, #2f3d18, #3d4f1f, #2f3d18);
+    background: linear-gradient(to right, var(--color-4), var(--color-3-dark), var(--color-4));
 }
 
 .admin-topbar__inner {
@@ -176,7 +171,7 @@
 }
 
 .admin-topbar__title {
-    font-family: var(--font-serif);
+    font-family: var(--font-2);
     font-size: 1.45rem;
     font-weight: 600;
     color: var(--admin-text);
@@ -194,7 +189,7 @@
     font-weight: 600;
     letter-spacing: 0.06em;
     text-transform: uppercase;
-    background: #f0ebe4;
+    background: var(--color-gray-4);
     color: var(--admin-green);
     padding: 6px 12px;
     border-radius: 999px;
@@ -245,7 +240,7 @@
 }
 
 .admin-page-header h1 {
-    font-family: var(--font-serif);
+    font-family: var(--font-2);
     font-size: 1.85rem;
     font-weight: 600;
     margin: 0 0 4px;
@@ -284,7 +279,7 @@
 }
 
 .admin-kpi__value {
-    font-family: var(--font-serif);
+    font-family: var(--font-2);
     font-size: 2rem;
     font-weight: 600;
     color: var(--admin-text);
@@ -312,7 +307,7 @@
 }
 
 .admin-card__title {
-    font-family: var(--font-serif);
+    font-family: var(--font-2);
     font-size: 1.25rem;
     font-weight: 600;
     margin: 0 0 16px;
@@ -356,8 +351,8 @@
     padding: 8px 12px;
     border: 1px solid var(--admin-border);
     border-radius: 8px;
-    background: #fff;
-    font-family: var(--font-sans);
+    background: var(--color-white);
+    font-family: var(--font-3);
     font-size: 0.9rem;
     color: var(--admin-text);
     box-sizing: border-box;
@@ -376,7 +371,7 @@
 .admin-form textarea:focus {
     outline: none;
     border-color: var(--admin-accent);
-    box-shadow: 0 0 0 3px rgba(201, 63, 29, 0.12);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-1) 12%, transparent);
 }
 
 .admin-toolbar__filters {
@@ -400,7 +395,7 @@
     padding: 0 18px;
     border: none;
     border-radius: 8px;
-    font-family: var(--font-sans);
+    font-family: var(--font-3);
     font-size: 0.875rem;
     font-weight: 600;
     letter-spacing: 0.02em;
@@ -416,21 +411,21 @@
 
 .admin-btn--primary {
     background: var(--admin-accent);
-    color: #fff;
+    color: var(--color-white);
 }
 
 .admin-btn--primary:hover {
-    background: #b33618;
-    box-shadow: 0 4px 12px rgba(201, 63, 29, 0.25);
+    background: var(--color-1-dark);
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--color-1) 25%, transparent);
 }
 
 .admin-btn--secondary {
-    background: #f0ebe4;
+    background: var(--color-gray-4);
     color: var(--admin-text);
 }
 
 .admin-btn--secondary:hover {
-    background: #e5ddd3;
+    background: var(--color-gray-6);
 }
 
 .admin-btn--ghost {
@@ -440,17 +435,17 @@
 }
 
 .admin-btn--ghost:hover {
-    background: #faf9f7;
+    background: var(--color-gray-1);
     color: var(--admin-text);
 }
 
 .admin-btn--danger {
-    background: #fef2f2;
+    background: var(--color-error);
     color: var(--admin-danger);
 }
 
 .admin-btn--danger:hover {
-    background: #fee2e2;
+    background: var(--color-error);
 }
 
 .admin-btn--sm {
@@ -480,7 +475,7 @@
 }
 
 .admin-table th {
-    background: #f8f5f1;
+    background: var(--color-gray-2);
     font-weight: 600;
     font-size: 0.78rem;
     letter-spacing: 0.04em;
@@ -490,7 +485,7 @@
 }
 
 .admin-table tbody tr:hover {
-    background: #faf9f7;
+    background: var(--color-gray-1);
 }
 
 .admin-table .actions {
@@ -511,37 +506,37 @@
 }
 
 .admin-badge--active {
-    background: #d8f3dc;
+    background: var(--color-success);
     color: var(--admin-success);
 }
 
 .admin-badge--inactive {
-    background: #f5f0eb;
+    background: var(--color-gray-3);
     color: var(--admin-muted);
 }
 
 .admin-badge--admin {
-    background: #fde8e4;
+    background: var(--color-error);
     color: var(--admin-accent);
 }
 
 .admin-badge--user {
-    background: #e8f0e0;
+    background: var(--color-gray-5);
     color: var(--admin-green);
 }
 
 .admin-badge--ok {
-    background: #d8f3dc;
+    background: var(--color-success);
     color: var(--admin-success);
 }
 
 .admin-badge--error {
-    background: #fee2e2;
+    background: var(--color-error);
     color: var(--admin-danger);
 }
 
 .admin-badge--warn {
-    background: #fef3c7;
+    background: var(--color-notice);
     color: var(--admin-warning);
 }
 
@@ -596,7 +591,7 @@
     align-items: flex-start;
     gap: 8px;
     padding: 18px 20px;
-    background: #faf9f7;
+    background: var(--color-gray-1);
     border: 1px solid var(--admin-border);
     border-radius: 10px;
     text-decoration: none;
@@ -606,7 +601,7 @@
 
 .admin-quick-link:hover {
     border-color: var(--admin-accent);
-    box-shadow: 0 4px 12px rgba(201, 63, 29, 0.08);
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--color-1) 8%, transparent);
 }
 
 .admin-quick-link__icon {
@@ -661,7 +656,7 @@
 .admin-note {
     font-size: 0.85rem;
     color: var(--admin-muted);
-    background: #f8f5f1;
+    background: var(--color-gray-2);
     border-left: 3px solid var(--admin-green);
     padding: 12px 16px;
     border-radius: 0 8px 8px 0;
@@ -690,12 +685,12 @@
 .admin-modal__backdrop {
     position: absolute;
     inset: 0;
-    background: rgba(42, 39, 36, 0.45);
+    background: color-mix(in srgb, var(--color-gray-18) 45%, transparent);
 }
 
 .admin-modal__panel {
     position: relative;
-    background: #fff;
+    background: var(--color-white);
     border-radius: 14px;
     width: 100%;
     max-width: 640px;
@@ -722,7 +717,7 @@
 }
 
 .admin-modal__title {
-    font-family: var(--font-serif);
+    font-family: var(--font-2);
     font-size: 1.4rem;
     margin: 0 0 20px;
 }
