@@ -5,6 +5,7 @@ from documents.views import (
     DocumentListView,
     IdentityEventView
 )
+from .activity_views import ActivityEventCreateView
 
 urlpatterns = [
     # Endpoint used to create flexible documents in MongoDB.
@@ -12,6 +13,8 @@ urlpatterns = [
 
     # Endpoint used to receive identity events.
     path('identity-events/', IdentityEventView.as_view(), name='identity-event-create'),
+
+    path("activity-events/", ActivityEventCreateView.as_view(), name="activity-event-create",),
 
     # Endpoint used to retrieve all documents from a collection.
     path('<str:document_type>/', DocumentListView.as_view(), name='document-list',),

@@ -243,6 +243,6 @@ HU-046 integration must establish trusted synchronous AI request/user IDs and re
 
 ## 9. Schema validation
 
-The companion [activity_history_document.schema.json](activity_history_document.schema.json) uses JSON Schema Draft 2020-12. It contains one mutually exclusive branch per event. To validate using Python `jsonschema`, use `Draft202012Validator(schema, format_checker=FormatChecker())` and `validate(document)`. This is a design artifact, not a new runtime dependency.
+The companion [activity_history_document.schema.json](../svc-unstructured-data/documents/schemas/activity_history_document.schema.json) uses JSON Schema Draft 2020-12. It contains one mutually exclusive branch per event. To validate using Python `jsonschema`, use `Draft202012Validator(schema, format_checker=FormatChecker())` and `validate(document)`. This is a design artifact, not a new runtime dependency.
 
 Artifact generation checks: schema meta-validation passed; 36 synthetic positive documents (one per event) and 115 negative mutations passed expected validation outcomes. These checks were run against the generated schema, not the deployed Kora services or MongoDB. No test files or runtime changes are included.
