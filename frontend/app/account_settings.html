@@ -1,115 +1,343 @@
+
 <!DOCTYPE html>
 <html lang="es" class="no-js">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Kora | Ajustes de cuenta</title>
+
     <script>
         document.documentElement.classList.remove('no-js');
         document.documentElement.classList.add('js');
     </script>
+
     <link rel="stylesheet" href="../css/vendor.css">
     <link rel="stylesheet" href="../css/styles.css">
     <link rel="stylesheet" href="../css/main-screen.css">
     <link rel="stylesheet" href="../css/header-kora.css">
     <link rel="icon" type="image/png" sizes="32x32" href="../images/k.svg">
-<style>
-    html {
-        visibility: hidden;
-    }
-</style>
+
+    <style>
+        html {
+            visibility: hidden;
+        }
+
+        .settings-container {
+            max-width: 760px;
+            margin: 0 auto;
+        }
+
+        .settings-section {
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .settings-section h2 {
+            margin-bottom: 0.5rem;
+        }
+
+        .settings-section__description {
+            margin-bottom: 1.5rem;
+            opacity: 0.75;
+        }
+
+        .settings-section .s-alimento__form {
+            max-width: 100%;
+            margin: 0;
+        }
+
+        .settings-divider {
+            margin: 2rem 0;
+            border: 0;
+            border-top: 1px solid rgba(128,128,128,.2);
+        }
+
+        .settings-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1rem;
+            align-items: center;
+            margin-top: 1.5rem;
+        }
+
+        .settings-actions .s-alimento__hint {
+            flex: 1 1 100%;
+        }
+
+        @media (max-width: 600px) {
+            .settings-section {
+                padding: 1rem;
+            }
+
+            .settings-actions {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .settings-actions button {
+                width: 100%;
+            }
+        }
+    </style>
 </head>
-<body >
-        <header class="kora-header">
-            <div class="kora-header__inner">
 
-                
-                <div class="kora-header__logo">
-                    <a href="#">
-                        <img src="../images/logo.svg" alt="Logo Kora">
-                        
-                    </a>
-                </div>
+<body>
+    <header class="kora-header">
+        <div class="kora-header__inner">
 
-                
-                <nav class="kora-header__nav kora-header__nav--left">
-                    <a href="main_panel.html">INICIO</a>
-                    <a href="food_catalog.html">CATALOGO</a>
-                    <a href="food_intake.html">CONSUMO</a>
-                </nav>
+        
 
-                
-                <div class="kora-header__brand">
-                    <a href="#">
-                        <span class="kora-header__brand-text">KORA</span>
-                    </a>
-                </div>
+            <nav class="kora-header__nav kora-header__nav--left">
+                <a href="main_panel.html">INICIO</a>
+                <a href="food_catalog.html">CATALOGO</a>
+                <a href="food_intake.html">CONSUMO</a>
+            </nav>
 
-                
-                <nav class="kora-header__nav kora-header__nav--right">
-                    <a href="food_intake_history.html">HISTORIAL</a>
-                    <a href="account_settings.html">AJUSTES</a>
-                </nav>
-
-                
-                <div class="kora-header__profile">
-                    <img src="../images/avatars/user-01.jpg" alt="Perfil">
-                    
-                </div>
-
+            <div class="kora-header__brand">
+                <a href="#">
+                    <span class="kora-header__brand-text">KORA</span>
+                </a>
             </div>
-        </header>
-        <article class="s-content s-content--main">
-            <section class="s-alimento">
-                <div class="s-alimento__container" style="max-width:640px;margin:0 auto;">
-                    <h1 class="s-alimento__title">Ajustes de cuenta y preferencias</h1>
-                    <p class="s-alimento__subtitle">Opciones personales de la cuenta. Solo se muestran campos soportados por el backend actual.</p>
 
-                    <div class="s-alimento__card" style="padding:1.5rem;margin-bottom:1.5rem;">
-                        <h3>Datos de la cuenta</h3>
-                        <p><strong>Nombre:</strong> <span id="account-name">—</span></p>
-                        <p><strong>Correo:</strong> <span id="account-email">—</span></p>
-                        <p class="s-alimento__hint">Campos del modelo User (Identity): first_name, last_name, email, username.</p>
-                    </div>
+            <nav class="kora-header__nav kora-header__nav--right">
+                <a href="food_intake_history.html">HISTORIAL</a>
+                <a href="account_settings.html">AJUSTES</a>
+            </nav>
 
-                    <div class="s-alimento__card" style="padding:1.5rem;margin-bottom:1.5rem;">
-                        <h3>Perfil nutricional</h3>
-                        <p>Para modificar edad, sexo, peso, altura, actividad y objetivo, ve a <a href="nutritional_profile.html">Mi perfil nutricional</a>.</p>
-                    </div>
+        
+        </div>
+    </header>
 
-                    <a href="#"
-                    id="kora-logout"
-                    class="s-alimento__btn s-alimento__btn--registrar">
+    <article class="s-content s-content--main">
+        <section class="s-alimento">
+            <div class="s-alimento__container settings-container">
+
+                <h1 class="s-alimento__title">Ajustes de cuenta</h1>
+
+                <p class="s-alimento__subtitle">
+                    Administra tu información personal y tu perfil nutricional desde un solo lugar.
+                </p>
+
+                <!-- DATOS DE LA CUENTA -->
+                <div class="s-alimento__card settings-section">
+
+                    <h2>Datos de la cuenta</h2>
+
+                    <p class="settings-section__description">
+                        Información asociada a tu cuenta de Kora.
+                    </p>
+
+                    <p>
+                        <strong>Nombre:</strong>
+                        <span id="account-name">—</span>
+                    </p>
+
+                    <p>
+                        <strong>Correo:</strong>
+                        <span id="account-email">—</span>
+                    </p>
+
+                </div>
+
+                <!-- PERFIL NUTRICIONAL -->
+                <div class="s-alimento__card settings-section">
+
+                    <h2>Perfil nutricional</h2>
+
+                    <p class="settings-section__description">
+                        Consulta y modifica tu información nutricional personal.
+                        Estos datos permiten adaptar las recomendaciones de Kora a tus necesidades.
+                    </p>
+
+                    <form id="form-perfil-nutricional" class="s-alimento__form">
+
+                        <div class="s-alimento__field">
+                            <label for="profile-age">Edad</label>
+                            <input
+                                type="number"
+                                id="profile-age"
+                                name="age"
+                                class="s-alimento__input"
+                                min="1"
+                                max="120"
+                            >
+                        </div>
+
+                        <div class="s-alimento__field">
+                            <label for="profile-sex">Sexo</label>
+                            <select
+                                id="profile-sex"
+                                name="sex"
+                                class="s-alimento__input s-alimento__select"
+                                required
+                            >
+                                <option value="">Seleccionar…</option>
+                                <option value="MALE">Hombre</option>
+                                <option value="FEMALE">Mujer</option>
+                            </select>
+                        </div>
+
+                        <div class="s-alimento__field s-alimento__field--row">
+
+                            <div class="s-alimento__field-half">
+                                <label for="profile-weight">Peso actual (kg)</label>
+                                <input
+                                    type="number"
+                                    id="profile-weight"
+                                    name="weight"
+                                    class="s-alimento__input"
+                                    min="0.1"
+                                    step="0.1"
+                                    required
+                                >
+                            </div>
+
+                            <div class="s-alimento__field-half">
+                                <label for="profile-height">Altura (cm)</label>
+                                <input
+                                    type="number"
+                                    id="profile-height"
+                                    name="height"
+                                    class="s-alimento__input"
+                                    min="0.1"
+                                    step="0.1"
+                                    required
+                                >
+                            </div>
+
+                        </div>
+
+                        <div class="s-alimento__field">
+                            <label for="profile-activity">
+                                Nivel de actividad física
+                            </label>
+
+                            <select
+                                id="profile-activity"
+                                name="activity_level"
+                                class="s-alimento__input s-alimento__select"
+                                required
+                            >
+                                <option value="">Seleccionar…</option>
+                                <option value="NONE">Nula</option>
+                                <option value="LOW">Poco</option>
+                                <option value="MODERATE">Moderada</option>
+                                <option value="HIGH">Alta</option>
+                                <option value="VERY_HIGH">Muy alta</option>
+                            </select>
+                        </div>
+
+                        <div class="s-alimento__field">
+                            <label for="profile-goal">
+                                Objetivo nutricional
+                            </label>
+
+                            <select
+                                id="profile-goal"
+                                name="nutrition_goal"
+                                class="s-alimento__input s-alimento__select"
+                                required
+                            >
+                                <option value="">Seleccionar…</option>
+                                <option value="WEIGHT_LOSS">Pérdida de peso</option>
+                                <option value="WEIGHT_MAINTENANCE">Mantenimiento de peso</option>
+                                <option value="WEIGHT_GAIN">Aumento de peso</option>
+                                <option value="HEALTHY_EATING">Alimentación saludable</option>
+                            </select>
+                        </div>
+
+                        <div class="settings-actions">
+
+                            <p
+                                id="profile-message"
+                                class="s-alimento__hint"
+                                role="status"
+                            ></p>
+
+                            <button
+                                type="submit"
+                                class="s-alimento__btn s-alimento__btn--registrar"
+                            >
+                                Guardar cambios
+                            </button>
+
+                            <button
+                                type="button"
+                                id="btn-edit-toggle"
+                                class="s-alimento__btn s-alimento__btn--secondary"
+                            >
+                                Editar perfil
+                            </button>
+
+                        </div>
+
+                    </form>
+
+                </div>
+
+                <!-- SESIÓN -->
+                <div class="s-alimento__card settings-section">
+
+                    <h2>Sesión</h2>
+
+                    <p class="settings-section__description">
+                        Cierra tu sesión de Kora de forma segura.
+                    </p>
+
+                    <a
+                        href="#"
+                        id="kora-logout"
+                        class="s-alimento__btn s-alimento__btn--registrar"
+                    >
                         Cerrar sesión
                     </a>
-                </div>
-            </section>
-        </article>
 
-        <footer class="s-footer s-footer--main">
-            <div class="row s-footer__bottom">
-                <div class="column xl-4 lg-12">
-                    <p class="ss-copyright"><span>© Copyright KORA 2026</span></p>
                 </div>
+
             </div>
-            <div class="kora-ai-button">
-                <button type="button" id="kora-ai-toggle" title="Habla con Kora AI">
-                    <img src="../images/cora.svg" alt="Kora">
-                </button>
-                <span class="kora-ai-label">Habla con Kora AI</span>
+        </section>
+    </article>
+
+    <footer class="s-footer s-footer--main">
+
+        <div class="row s-footer__bottom">
+            <div class="column xl-4 lg-12">
+                <p class="ss-copyright">
+                    <span>© Copyright KORA 2026</span>
+                </p>
             </div>
-        </footer>
-    </div>
+        </div>
+
+        <div class="kora-ai-button">
+            <button
+                type="button"
+                id="kora-chat-toggle"
+                title="Habla con Kora AI"
+            >
+                <img src="../images/cora.svg" alt="Kora">
+            </button>
+
+            <span class="kora-ai-label">Habla con Kora AI</span>
+        </div>
+
+    </footer>
+
     <script src="../js/kora-config.js"></script>
-<script src="../js/kora-api.js"></script>
-<script src="../js/kora-session.js"></script>
+    <script src="../js/kora-api.js"></script>
+    <script src="../js/kora-session.js"></script>
+    <script src="../js/kora-chat-ui.js"></script>
+    <script src="../js/kora-llm.js"></script>
 
     <script src="../js/plugins.js"></script>
     <script src="../js/main.js"></script>
-    <script src="../js/kora-llm.js"></script>
+    <script src="../js/kora-nutrition.js"></script>
 
-<script>
-    KoraSession.requireAuth();
-</script>
+
+
+
+    <script>
+        KoraSession.requireAuth();
+    </script>
+
 </body>
 </html>

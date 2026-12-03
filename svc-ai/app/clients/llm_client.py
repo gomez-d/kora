@@ -119,8 +119,6 @@ class LLMClient:
             raise LLMClientError("LLM returned an empty response.")
 
         return str(content).strip()
-
-    # Backward-compatible alias used by older sync code paths
     def generate_response(self, prompt: str) -> str:
         """Deprecated simple interface. Prefer ``generate``."""
         return self.generate(

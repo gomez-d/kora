@@ -5,7 +5,7 @@
     var api = global.KoraApi;
 
     function loginUrl() {
-        // Works from both /frontend/ and /frontend/app/
+        
         var path = window.location.pathname || "";
         if (path.indexOf("/app/") !== -1 || /\/app\/[^/]*$/.test(path)) {
             return "../login.html";

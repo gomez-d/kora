@@ -291,6 +291,21 @@
     });
   }
 
+  /**
+   * Fetch current user profile details (name, email, etc.).
+   */
+  async function getUserDetail(userId) {
+    if (!userId) {
+      var current = getUser();
+      userId = current && (current.user_id || current.id);
+    }
+    if (!userId) {
+      return Promise.reject({ status: 400, message: "No user id available" });
+    }
+    var path = cfg().endpoints.userDetail + encodeURIComponent(userId) + "/";
+    return request(path, { method: "GET" });
+  }
+
   async function registerUser(payload) {
     return request(cfg().endpoints.register, {
       method: "POST",
@@ -431,7 +446,7 @@
     var form = new FormData();
     form.append("image", file);
 
-    // Use low-level fetch so we can send multipart without forcing JSON
+    
     var headers = {};
     var token = getToken();
     if (token) headers["Authorization"] = "Bearer " + token;
@@ -511,6 +526,7 @@
     loginUser: loginUser,
     requestPasswordReset: requestPasswordReset,
     confirmPasswordReset: confirmPasswordReset,
+    getUserDetail: getUserDetail,
     refreshAccessToken: refreshAccessToken,
     refreshSession: refreshSession,
     ensureAccessToken: ensureAccessToken,
@@ -526,12 +542,12 @@
     listConsumptions: listConsumptions,
     createConsumption: createConsumption,
     getNutritionalProgress: getNutritionalProgress,
-    // Async AI (preferred)
+    
     requestLlmRecommendation: requestLlmRecommendation,
     getAiRequestStatus: getAiRequestStatus,
     requestFoodRecognition: requestFoodRecognition,
     confirmFoodRecognition: confirmFoodRecognition,
-    // Legacy names (now gateway-routed)
+    
     processLlm: processLlm,
     analyzeVision: analyzeVision
   };

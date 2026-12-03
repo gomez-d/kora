@@ -4,11 +4,11 @@
 (function () {
   "use strict";
 
-  // Align with gateway: /api/business/* → svc-business /api/*
-  // Correct paths (NO /nutrition/ prefix):
-  //   POST /api/business/food-recognition/
-  //   GET  /api/business/ai-requests/{id}/status/
-  //   POST /api/business/food-recognition/{id}/confirm/
+  
+  
+  
+  
+  
   const cfg = window.KoraConfig || {};
   const API_BASE = (cfg.API_BASE || "").replace(/\/$/, "");
   const ENDPOINTS = cfg.endpoints || {};
