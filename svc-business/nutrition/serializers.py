@@ -7,12 +7,15 @@ from datetime import date
 
 from .models import (
     NutritionalProfile,
+    Goal,
+    NutritionalGoal,
     Food,
     FoodCategory,
     FoodNutrient,
     ConsumptionRecord,
     ConsumptionItem
 )
+
 
 class StrictFieldsMixin:
     """
@@ -31,6 +34,7 @@ class StrictFieldsMixin:
                     )
                 })
         return super().to_internal_value(data)
+
 
 class NutritionalProfileSerializer(StrictFieldsMixin, serializers.ModelSerializer):
     class Meta:
@@ -538,3 +542,99 @@ class ConsumptionHistorySerializer(serializers.ModelSerializer):
             "consumption_items",
             "created_at"
         ]
+
+
+class NutritionalGoalProposalSerializer(
+    StrictFieldsMixin,
+    serializers.Serializer
+):
+    goal_id = serializers.UUIDField()
+
+    def validate_goal_id(self, value):
+        if not Goal.objects.filter(id=value).exists():
+            raise serializers.ValidationError(
+                "The selected nutritional goal does not exist."
+            )
+
+        return value
+
+
+class NutritionalGoalSerializer(
+    StrictFieldsMixin,
+    serializers.ModelSerializer
+):
+    goal_id = serializers.PrimaryKeyRelatedField(
+        queryset=Goal.objects.all(),
+        source="goal"
+    )
+
+    class Meta:
+        model = NutritionalGoal
+        fields = [
+            "id",
+            "goal_id",
+            "calories",
+            "protein",
+            "carbohydrates",
+            "fat",
+            "fiber",
+            "sugar",
+            "sodium",
+            "start_date",
+            "end_date",
+            "is_active",
+            "created_at",
+        ]
+        read_only_fields = [
+            "id",
+            "start_date",
+            "is_active",
+            "created_at",
+        ]
+
+    def validate(self, attrs):
+        # Reject fields controlled by the backend.
+        read_only_input_fields = [
+            "start_date",
+            "is_active",
+            "created_at",
+        ]
+
+        for field in read_only_input_fields:
+            if field in self.initial_data:
+                raise serializers.ValidationError({
+                    field: "This field is assigned automatically."
+                })
+
+        end_date = attrs.get("end_date")
+
+        if end_date and end_date < timezone.localdate():
+            raise serializers.ValidationError({
+                "end_date": "End date cannot be in the past."
+            })
+
+        positive_fields = [
+            "calories",
+            "protein",
+            "carbohydrates",
+            "fat",
+            "fiber",
+            "sodium",
+        ]
+
+        for field in positive_fields:
+            value = attrs.get(field)
+
+            if value is not None and value <= Decimal("0"):
+                raise serializers.ValidationError({
+                    field: "This value must be greater than zero."
+                })
+
+        sugar = attrs.get("sugar")
+
+        if sugar is not None and sugar < Decimal("0"):
+            raise serializers.ValidationError({
+                "sugar": "Sugar cannot be negative."
+            })
+
+        return attrs

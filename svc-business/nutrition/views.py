@@ -6,17 +6,20 @@ from rest_framework.permissions import (
     IsAuthenticated,
 )
 
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 
 from nutrition.models import (
     NutritionalProfile,
     NutritionalGoal,
+    Goal,
     Food,
     FoodCategory,
     ConsumptionRecord
 )
 from nutrition.serializers import (
     NutritionalProfileSerializer,
+    NutritionalGoalProposalSerializer,
+    NutritionalGoalSerializer,
     FoodCategorySerializer,
     FoodSerializer,
     FoodReadSerializer,
@@ -24,7 +27,10 @@ from nutrition.serializers import (
     ConsumptionHistorySerializer
 )
 from nutrition.pagination import ConsumptionPagination
-from clients.identity_client import user_exists
+from clients.identity_client import (
+    user_exists,
+    get_user_details,
+)
 
 from .permissions import (
     HasBusinessPermission,
@@ -37,6 +43,8 @@ from uuid import UUID
 
 from decimal import Decimal, ROUND_HALF_UP
 from django.db.models import Sum
+
+from django.utils import timezone
 
 
 class HealthCheckView(APIView):
@@ -991,3 +999,546 @@ class NutritionalProgressView(APIView):
             "target": target_response,
             "progress": progress
         }, status=200)
+
+
+class NutritionalRequirementsView(APIView):
+    """
+    Calculate the authenticated user's estimated energy requirements
+    using the Mifflin-St Jeor equation.
+    """
+
+    permission_classes = [
+        IsAuthenticated,
+        HasSelfBusinessPermission
+    ]
+
+    required_permissions = {
+        "GET": "nutritional_requirements.read_self",
+    }
+
+    ACTIVITY_FACTORS = {
+        "NONE": Decimal("1.200"),
+        "LOW": Decimal("1.375"),
+        "MODERATE": Decimal("1.550"),
+        "HIGH": Decimal("1.725"),
+        "VERY_HIGH": Decimal("1.900"),
+    }
+
+    TWO_DECIMALS = Decimal("0.01")
+
+    @classmethod
+    def calculate_energy_requirements(cls, profile, age):
+        """
+        Calculate REE and TDEE using Mifflin-St Jeor.
+        """
+
+        activity_factor = cls.ACTIVITY_FACTORS.get(
+            profile.activity_level
+        )
+
+        if activity_factor is None:
+            return None, "activity_level"
+
+        weight = profile.weight
+        height_cm = profile.height * Decimal("100")
+        age_decimal = Decimal(age)
+
+        if profile.sex == "MALE":
+            ree = (
+                Decimal("10") * weight
+                + Decimal("6.25") * height_cm
+                - Decimal("5") * age_decimal
+                + Decimal("5")
+            )
+        elif profile.sex == "FEMALE":
+            ree = (
+                Decimal("10") * weight
+                + Decimal("6.25") * height_cm
+                - Decimal("5") * age_decimal
+                - Decimal("161")
+            )
+        else:
+            return None, "sex"
+
+        tdee = ree * activity_factor
+
+        ree = ree.quantize(
+            cls.TWO_DECIMALS,
+            rounding=ROUND_HALF_UP
+        )
+
+        tdee = tdee.quantize(
+            cls.TWO_DECIMALS,
+            rounding=ROUND_HALF_UP
+        )
+
+        return {
+            "weight": weight,
+            "height": profile.height,
+            "activity_factor": activity_factor,
+            "ree": ree,
+            "tdee": tdee,
+        }, None
+
+    def get(self, request):
+        # Always use the authenticated identity from the JWT.
+        user_id = request.user.user_id
+
+        # Retrieve the user's nutritional profile.
+        try:
+            profile = NutritionalProfile.objects.get(
+                user_id=user_id
+            )
+        except NutritionalProfile.DoesNotExist:
+            return Response(
+                {
+                    "detail": (
+                        "Nutritional profile not found. "
+                        "Please complete your nutritional profile."
+                    )
+                },
+                status=404
+            )
+        except NutritionalProfile.MultipleObjectsReturned:
+            return Response(
+                {
+                    "detail": (
+                        "Multiple nutritional profiles found "
+                        "for this user."
+                    )
+                },
+                status=409
+            )
+
+        # Retrieve the user's date of birth from Identity.
+        authorization = request.headers.get("Authorization")
+
+        user_data = get_user_details(
+            user_id,
+            authorization
+        )
+
+        if user_data is False:
+            return Response(
+                {"detail": "User not found in Identity service."},
+                status=404
+            )
+
+        if user_data is None:
+            return Response(
+                {
+                    "detail": (
+                        "Identity service is unavailable. "
+                        "User information could not be retrieved."
+                    )
+                },
+                status=503
+            )
+
+        date_of_birth = user_data.get("date_of_birth")
+
+        if not date_of_birth:
+            return Response(
+                {
+                    "detail": (
+                        "Date of birth is missing. "
+                        "Please complete your personal information."
+                    ),
+                    "missing_fields": ["date_of_birth"]
+                },
+                status=400
+            )
+
+        # Validate the date of birth.
+        try:
+            date_of_birth = date.fromisoformat(
+                str(date_of_birth)
+            )
+        except (ValueError, TypeError):
+            return Response(
+                {
+                    "detail": "Date of birth has an invalid format."
+                },
+                status=400
+            )
+
+        today = timezone.localdate()
+
+        if date_of_birth > today:
+            return Response(
+                {
+                    "detail": (
+                        "Date of birth cannot be in the future."
+                    )
+                },
+                status=400
+            )
+
+        # Calculate age considering whether the birthday has passed.
+        age = (
+            today.year
+            - date_of_birth.year
+            - (
+                (today.month, today.day)
+                < (date_of_birth.month, date_of_birth.day)
+            )
+        )
+
+        if age < 19 or age > 78:
+            return Response(
+                {
+                    "detail": (
+                        "Age must be between 19 and 78 years "
+                        "to calculate energy requirements."
+                    )
+                },
+                status=400
+            )
+
+        # Calculate energy requirements using the shared method.
+        energy_data, error = self.calculate_energy_requirements(
+            profile,
+            age
+        )
+
+        if error == "activity_level":
+            return Response(
+                {
+                    "detail": (
+                        "The nutritional profile contains "
+                        "an invalid activity level."
+                    )
+                },
+                status=400
+            )
+
+        if error == "sex":
+            return Response(
+                {
+                    "detail": (
+                        "The nutritional profile contains "
+                        "an invalid sex value."
+                    )
+                },
+                status=400
+            )
+
+        weight = energy_data["weight"]
+        activity_factor = energy_data["activity_factor"]
+        ree = energy_data["ree"]
+        tdee = energy_data["tdee"]
+
+        return Response(
+            {
+                "age": age,
+                "sex": profile.sex,
+                "weight_kg": str(weight),
+                "height_m": str(profile.height),
+                "activity_level": profile.activity_level,
+                "activity_factor": str(activity_factor),
+                "energy_requirements": {
+                    "formula": "Mifflin-St Jeor",
+                    "ree_kcal_per_day": str(ree),
+                    "tdee_kcal_per_day": str(tdee)
+                }
+            },
+            status=200
+        )
+
+
+class NutritionalGoalProposalView(APIView):
+    """
+    Generate a temporary nutritional goal proposal
+    for the authenticated user.
+    """
+
+    permission_classes = [
+        IsAuthenticated,
+        HasSelfBusinessPermission
+    ]
+
+    required_permissions = {
+        "POST": "nutritional_goals.propose_self"
+    }
+
+    TWO_DECIMALS = Decimal("0.01")
+
+    CALORIE_FACTORS = {
+        "WEIGHT_LOSS": Decimal("0.85"),
+        "WEIGHT_MAINTENANCE": Decimal("1.00"),
+        "WEIGHT_GAIN": Decimal("1.10"),
+        "HEALTHY_EATING": Decimal("1.00"),
+    }
+
+    def post(self, request):
+        serializer = NutritionalGoalProposalSerializer(
+            data=request.data
+        )
+        serializer.is_valid(raise_exception=True)
+
+        goal_id = serializer.validated_data["goal_id"]
+        user_id = request.user.user_id
+
+        # Retrieve the authenticated user's profile.
+        try:
+            profile = NutritionalProfile.objects.get(
+                user_id=user_id
+            )
+        except NutritionalProfile.DoesNotExist:
+            return Response(
+                {"detail": "Nutritional profile not found."},
+                status=404
+            )
+        except NutritionalProfile.MultipleObjectsReturned:
+            return Response(
+                {"detail": "Multiple nutritional profiles found."},
+                status=409
+            )
+
+        # Retrieve date of birth from Identity.
+        authorization = request.headers.get("Authorization")
+
+        user_data = get_user_details(
+            user_id,
+            authorization
+        )
+
+        if user_data is False:
+            return Response(
+                {"detail": "User not found in Identity service."},
+                status=404
+            )
+
+        if user_data is None:
+            return Response(
+                {
+                    "detail": (
+                        "Identity service is unavailable. "
+                        "User information could not be retrieved."
+                    )
+                },
+                status=503
+            )
+
+        date_of_birth = user_data.get("date_of_birth")
+
+        if not date_of_birth:
+            return Response(
+                {
+                    "detail": "Date of birth is missing.",
+                    "missing_fields": ["date_of_birth"]
+                },
+                status=400
+            )
+
+        try:
+            date_of_birth = date.fromisoformat(
+                str(date_of_birth)
+            )
+        except (ValueError, TypeError):
+            return Response(
+                {"detail": "Date of birth has an invalid format."},
+                status=400
+            )
+
+        today = timezone.localdate()
+
+        if date_of_birth > today:
+            return Response(
+                {"detail": "Date of birth cannot be in the future."},
+                status=400
+            )
+
+        age = (
+            today.year
+            - date_of_birth.year
+            - (
+                (today.month, today.day)
+                < (date_of_birth.month, date_of_birth.day)
+            )
+        )
+
+        if age < 19 or age > 78:
+            return Response(
+                {
+                    "detail": (
+                        "Age must be between 19 and 78 years "
+                        "to calculate energy requirements."
+                    )
+                },
+                status=400
+            )
+
+        # Reuse the existing energy calculation.
+        energy_data, error = (
+            NutritionalRequirementsView.calculate_energy_requirements(
+                profile,
+                age
+            )
+        )
+
+        if error == "activity_level":
+            return Response(
+                {
+                    "detail": (
+                        "The nutritional profile contains "
+                        "an invalid activity level."
+                    )
+                },
+                status=400
+            )
+
+        if error == "sex":
+            return Response(
+                {
+                    "detail": (
+                        "The nutritional profile contains "
+                        "an invalid sex value."
+                    )
+                },
+                status=400
+            )
+
+        # Retrieve the selected goal.
+        goal = Goal.objects.get(id=goal_id)
+
+        calorie_factor = self.CALORIE_FACTORS.get(goal.name)
+
+        if calorie_factor is None:
+            return Response(
+                {"detail": "Unsupported nutritional goal."},
+                status=400
+            )
+
+        tdee = energy_data["tdee"]
+
+        calories = (
+            tdee * calorie_factor
+        ).quantize(
+            self.TWO_DECIMALS,
+            rounding=ROUND_HALF_UP
+        )
+
+        protein = (
+            calories * Decimal("0.25") / Decimal("4")
+        ).quantize(
+            self.TWO_DECIMALS,
+            rounding=ROUND_HALF_UP
+        )
+
+        carbohydrates = (
+            calories * Decimal("0.45") / Decimal("4")
+        ).quantize(
+            self.TWO_DECIMALS,
+            rounding=ROUND_HALF_UP
+        )
+
+        fat = (
+            calories * Decimal("0.30") / Decimal("9")
+        ).quantize(
+            self.TWO_DECIMALS,
+            rounding=ROUND_HALF_UP
+        )
+
+        fiber = (
+            calories * Decimal("14") / Decimal("1000")
+        ).quantize(
+            self.TWO_DECIMALS,
+            rounding=ROUND_HALF_UP
+        )
+
+        return Response(
+            {
+                "goal_id": str(goal.id),
+                "goal": goal.name,
+                "age": age,
+                "energy_requirements": {
+                    "formula": "Mifflin-St Jeor",
+                    "ree_kcal_per_day": str(energy_data["ree"]),
+                    "tdee_kcal_per_day": str(tdee)
+                },
+                "calories": str(calories),
+                "protein": str(protein),
+                "carbohydrates": str(carbohydrates),
+                "fat": str(fat),
+                "fiber": str(fiber),
+                "sugar": None,
+                "sodium": "2000.00",
+                "calculation_basis": {
+                    "calorie_factor": str(calorie_factor),
+                    "macro_distribution": {
+                        "protein": "25%",
+                        "carbohydrates": "45%",
+                        "fat": "30%"
+                    },
+                    "fiber_rule": "14 g per 1000 kcal",
+                    "sodium_limit_mg": "2000.00"
+                }
+            },
+            status=200
+        )
+
+
+class NutritionalGoalCreateView(APIView):
+    """
+    Create a nutritional goal for the authenticated user.
+    """
+
+    permission_classes = [
+        IsAuthenticated,
+        HasSelfBusinessPermission
+    ]
+
+    required_permissions = {
+        "POST": "nutritional_goals.create_self"
+    }
+
+    def post(self, request):
+        serializer = NutritionalGoalSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        user_id = request.user.user_id
+
+        try:
+            profile = NutritionalProfile.objects.get(
+                user_id=user_id
+            )
+        except NutritionalProfile.DoesNotExist:
+            return Response(
+                {"detail": "Nutritional profile not found."},
+                status=404
+            )
+        except NutritionalProfile.MultipleObjectsReturned:
+            return Response(
+                {"detail": "Multiple nutritional profiles found."},
+                status=409
+            )
+
+        end_date = serializer.validated_data["end_date"]
+        start_date = timezone.localdate()
+
+        if end_date < start_date:
+            raise ValidationError({
+                "end_date": "End date cannot be in the past."
+            })
+
+        with transaction.atomic():
+            NutritionalGoal.objects.filter(
+                profile=profile,
+                is_active=True
+            ).update(is_active=False)
+
+            nutritional_goal = serializer.save(
+                profile=profile,
+                start_date=start_date,
+                is_active=True
+            )
+
+        response_serializer = NutritionalGoalSerializer(
+            nutritional_goal
+        )
+
+        return Response(
+            response_serializer.data,
+            status=201
+        )
