@@ -10,6 +10,9 @@ from .views import (
     NutritionalProfileDetailView,
     ConsumptionRecordDetailView,
     NutritionalProgressView,
+    NutritionalRequirementsView,
+    NutritionalGoalProposalView,
+    NutritionalGoalCreateView,
 )
 from .recognition import (
     FoodRecognitionView,
@@ -68,6 +71,21 @@ urlpatterns = [
         "nutritional-progress/",
         NutritionalProgressView.as_view(),
         name="nutritional-progress"
+    ),
+    path(
+        "nutritional-requirements/",
+        NutritionalRequirementsView.as_view(),
+        name="nutritional-requirements"
+    ),
+    path(
+        "nutritional-goals/proposal/",
+        NutritionalGoalProposalView.as_view(),
+        name="nutritional-goal-proposal"
+    ),
+    path(
+        "nutritional-goals/",
+        NutritionalGoalCreateView.as_view(),
+        name="nutritional-goal-create"
     ),
     path(
         "ai-requests/<str:request_id>/status/",

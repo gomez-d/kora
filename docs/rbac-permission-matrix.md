@@ -58,20 +58,24 @@ _any
 
 ## Business Permissions
 
-| Permission                            | Resource              | Action        | USER  | ADMIN | Description                                             |
-|---------------------------------------|-----------------------|---------------|-------|-------|---------------------------------------------------------|
-| `foods.read`                          | foods                 | read          | Yes   | Yes   | Read the food catalog                                   |     
-| `foods.create`                        | foods                 | create        | No    | Yes   | Create food catalog entries                             |
-| `foods.update`                        | foods                 | update        | No    | Yes   | Update food catalog entries                             |
-| `foods.delete`                        | foods                 | delete        | No    | Yes   | Delete food catalog entries                             |
-| `food_categories.read`                | food_categories       | read          | Yes   | Yes   | Read food categories                                    |
-| `food_categories.create`              | food_categories       | create        | No    | Yes   | Create food categories                                  |
-| `nutritional_profiles.read_self`      | nutritional_profiles  | read_self     | Yes   | Yes   | Read the authenticated user's nutritional profile       |
-| `nutritional_profiles.create_self`    | nutritional_profiles  | create_self   | Yes   | Yes   | Create the authenticated user's nutritional profile     |
-| `nutritional_profiles.update_self`    | nutritional_profiles  | update_self   | Yes   | Yes   | Update the authenticated user's nutritional profile     |
-| `consumptions.read_self`              | consumptions          | read_self     | Yes   | Yes   | Read the authenticated user's consumption records       |
-| `consumptions.create_self`            | consumptions          | create_self   | Yes   | Yes   | Create consumption records for the authenticated user   |
-| `consumptions.update_self`            | consumptions          | update_self   | Yes   | Yes   | Update the authenticated user's consumption records     |
+
+| Permission                            | Resource                  | Action        | USER  | ADMIN | Description                                             |
+|---------------------------------------|---------------------------|---------------|-------|-------|---------------------------------------------------------|
+| `foods.read`                          | foods                     | read          | Yes   | Yes   | Read the food catalog                                   |
+| `foods.create`                        | foods                     | create        | No    | Yes   | Create food catalog entries                             |
+| `foods.update`                        | foods                     | update        | No    | Yes   | Update food catalog entries                             |
+| `foods.delete`                        | foods                     | delete        | No    | Yes   | Delete food catalog entries                             |
+| `food_categories.read`                | food_categories           | read          | Yes   | Yes   | Read food categories                                    |
+| `food_categories.create`              | food_categories           | create        | No    | Yes   | Create food categories                                  |
+| `nutritional_profiles.read_self`      | nutritional_profiles      | read_self     | Yes   | Yes   | Read the authenticated user's nutritional profile       |
+| `nutritional_profiles.create_self`    | nutritional_profiles      | create_self   | Yes   | Yes   | Create the authenticated user's nutritional profile     |
+| `nutritional_profiles.update_self`    | nutritional_profiles      | update_self   | Yes   | Yes   | Update the authenticated user's nutritional profile     |
+| `nutritional_requirements.read_self`  | nutritional_requirements  | read_self     | Yes   | Yes   | Read the authenticated user's calculated energy requirements |
+| `nutritional_goals.propose_self`      | nutritional_goals         | propose_self  | Yes   | Yes   | Generate a nutritional goal proposal for the authenticated user |
+| `nutritional_goals.create_self`       | nutritional_goals         | create_self   | Yes   | Yes   | Create a nutritional goal for the authenticated user     |
+| `consumptions.read_self`              | consumptions               | read_self     | Yes   | Yes   | Read the authenticated user's consumption records       |
+| `consumptions.create_self`            | consumptions               | create_self   | Yes   | Yes   | Create consumption records for the authenticated user   |
+| `consumptions.update_self`            | consumptions               | update_self   | Yes   | Yes   | Update the authenticated user's consumption records     |
 
 ---
 
@@ -127,6 +131,9 @@ _any
 | `/api/nutritional-profiles/`              | GET       | Self              | `nutritional_profiles.read_self`      |
 | `/api/nutritional-profiles/`              | POST      | Self              | `nutritional_profiles.create_self`    |
 | `/api/nutritional-profiles/{profile_id}/` | PATCH     | Self              | `nutritional_profiles.update_self`    |
+| `/api/nutritional-requirements/` | GET | Self | `nutritional_requirements.read_self` |
+| `/api/nutritional-goals/proposal/` | POST | Self | `nutritional_goals.propose_self` |
+| `/api/nutritional-goals/`          | POST | Self | `nutritional_goals.create_self`  |
 | `/api/consumptions/`                      | GET       | Self              | `consumptions.read_self`              |
 | `/api/consumptions/`                      | POST      | Self              | `consumptions.create_self`            |
 | `/api/consumptions/{consumption_id}/`     | PATCH     | Self              | `consumptions.update_self`            |
