@@ -1,8 +1,8 @@
 
 :root {
-  --kora-green: var(--color-4);
-  --kora-green-soft: var(--color-4);
-  --kora-green-pale: var(--color-success);
+  --kora-wine: var(--color-1-darkest);
+  --kora-wine-soft: var(--color-1-darker);
+  --kora-wine-pale: var(--color-2-darkest);
   --kora-ink: var(--color-gray-19);
   --kora-muted: var(--color-gray-15);
   --kora-line: var(--color-gray-6);
@@ -14,17 +14,75 @@
   --kora-transition: 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.kora-plate--0 { --plate: var(--color-success); --rim: var(--color-success); --inner: var(--color-success); }
-.kora-plate--1 { --plate: var(--color-info); --rim: var(--color-info-content); --inner: var(--color-info); }
-.kora-plate--2 { --plate: var(--color-notice); --rim: var(--color-1-light); --inner: var(--color-notice); }
-.kora-plate--3 { --plate: var(--color-error); --rim: var(--color-error-content); --inner: var(--color-error); }
-.kora-plate--4 { --plate: var(--color-2); --rim: var(--color-3); --inner: var(--color-2-lighter); }
-.kora-plate--5 { --plate: var(--color-2); --rim: var(--color-3); --inner: var(--color-2-lighter); }
-.kora-plate--6 { --plate: var(--color-1-lightest); --rim: var(--color-1-lighter); --inner: var(--color-1-lightest); }
-.kora-plate--7 { --plate: var(--color-gray-10); --rim: var(--color-gray-13); --inner: var(--color-gray-3); }
-.kora-plate--8 { --plate: var(--color-success); --rim: var(--color-success); --inner: var(--color-success); }
-.kora-plate--9 { --plate: var(--color-info); --rim: var(--color-info-content); --inner: var(--color-info); }
+/* Terracota: color principal Kora */
+.kora-plate--0 {
+    --plate: var(--color-2-lighter);
+    --rim: var(--color-1);
+    --inner: var(--color-2-light);
+}
 
+/* Verde natural */
+.kora-plate--1 {
+    --plate: var(--color-gray-2);
+    --rim: var(--color-4);
+    --inner: var(--color-success);
+}
+
+/* Beige cálido */
+.kora-plate--2 {
+    --plate: var(--color-gray-1);
+    --rim: var(--color-2-dark);
+    --inner: var(--color-2-light);
+}
+
+/* Terracota oscuro */
+.kora-plate--3 {
+    --plate: var(--color-2-light);
+    --rim: var(--color-1-dark);
+    --inner: var(--color-2-lighter);
+}
+
+/* Verde bosque */
+.kora-plate--4 {
+    --plate: var(--color-gray-3);
+    --rim: var(--color-5);
+    --inner: var(--color-success);
+}
+
+/* Vino */
+.kora-plate--5 {
+    --plate: var(--color-gray-2);
+    --rim: var(--color-6);
+    --inner: var(--color-error);
+}
+
+/* Arena */
+.kora-plate--6 {
+    --plate: var(--color-2);
+    --rim: var(--color-3);
+    --inner: var(--color-gray-1);
+}
+
+/* Gris cálido */
+.kora-plate--7 {
+    --plate: var(--color-gray-3);
+    --rim: var(--color-gray-13);
+    --inner: var(--color-gray-1);
+}
+
+/* Verde oliva */
+.kora-plate--8 {
+    --plate: var(--color-gray-2);
+    --rim: var(--color-4);
+    --inner: var(--color-2-light);
+}
+
+/* Contraste terracota y gris */
+.kora-plate--9 {
+    --plate: var(--color-gray-1);
+    --rim: var(--color-1-light);
+    --inner: var(--color-2-lighter);
+}
 .kora-catalog {
   min-height: calc(100vh - 140px);
   background: var(--kora-surface);
@@ -43,12 +101,15 @@
 }
 
 .kora-catalog__title {
+  font-family: var(--font-2);
+  font-size: 42px;
   margin: 0;
-  font-size: 1.65rem;
   font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--kora-ink);
   line-height: 1.2;
+  transform: translateY(-40%);
+
 }
 
 .kora-catalog__subtitle {
@@ -81,59 +142,64 @@
 
 .kora-catalog__search {
   width: 100%;
-  height: 44px;
-  padding: 0 16px 0 42px;
+  height: 54px; /* antes 44px */
+  padding: 0 20px 0 50px; /* más espacio para texto e icono */
   border: 1px solid var(--kora-line);
   border-radius: 999px;
   background: var(--kora-white);
-  font-size: 0.95rem;
+  font-size: 1.05rem; /* antes 0.95rem */
   color: var(--kora-ink);
   outline: none;
   transition: border-color var(--kora-transition), box-shadow var(--kora-transition);
 }
 
 .kora-catalog__search:focus {
-  border-color: var(--kora-green-soft);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-4) 18%, transparent);
+  border-color: var(--kora-wine-soft);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--kora-wine) 18%, transparent);
 }
 
 .kora-catalog__select {
-  height: 44px;
-  padding: 0 36px 0 14px;
-  border: 1px solid var(--kora-line);
+  height: 56px;
+  min-width: 140px;
+  padding: 0 52px 0 22px;
+  border: 2px solid var(--kora-wine);
   border-radius: 999px;
-  background: var(--kora-white) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%235c6b60' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 14px center;
+  background: var(--color-2-light) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='10'%3E%3Cpath d='M1 1l7 7 7-7' stroke='%23365902' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 20px center;
   appearance: none;
-  font-size: 0.9rem;
-  color: var(--kora-ink);
+  font-size: 1.1rem;
+  font-weight: 600;
+  font-family: var(--font-3);
+  color: var(--kora-wine);
   cursor: pointer;
   outline: none;
+  transition: border-color .2s, box-shadow .2s, background .2s;
+  position: relative; /* <-- FALTABA ESTO */
+  left: 35px; /* antes -50px = 15px más a la derecha */
+}
+
+.kora-catalog__select:hover {
+  background-color: var(--color-2);
+  border-color: var(--kora-wine);
 }
 
 .kora-catalog__select:focus {
-  border-color: var(--kora-green-soft);
-}
-
-.kora-catalog__view-toggle {
-  display: inline-flex;
-  padding: 4px;
-  background: var(--kora-white);
-  border: 1px solid var(--kora-line);
-  border-radius: 999px;
-  box-shadow: var(--kora-shadow-soft);
+  border-color: var(--kora-wine);
+  background-color: var(--color-2);
+  box-shadow: 0 0 0 4px var(--kora-wine-soft);
 }
 
 .kora-catalog__view-btn {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  height: 38px;
-  padding: 0 16px;
+  gap: 10px;
+  height: 48px;
+  padding: 0 24px;
   border: none;
   border-radius: 999px;
   background: transparent;
   color: var(--kora-muted);
-  font-size: 0.88rem;
+  font-size: 1.05rem;
+  font-family: var(--font-3);
   font-weight: 600;
   cursor: pointer;
   transition: background var(--kora-transition), color var(--kora-transition);
@@ -141,6 +207,8 @@
 
 .kora-catalog__view-btn svg {
   flex-shrink: 0;
+  width: 20px;
+  height: 20px;
 }
 
 .kora-catalog__view-btn:hover {
@@ -148,7 +216,7 @@
 }
 
 .kora-catalog__view-btn.is-active {
-  background: var(--kora-green);
+  background: var(--kora-wine);
   color: var(--color-white);
 }
 
@@ -240,7 +308,7 @@
   align-items: center;
   justify-content: center;
   padding: 36px 24px 20px;
-  background: linear-gradient(180deg, var(--kora-green-pale) 0%, var(--kora-white) 100%);
+  background: linear-gradient(180deg, var(--kora-wine-pale) 0%, var(--kora-white) 100%);
 }
 
 .kora-catalog__detail-plate {
@@ -275,12 +343,12 @@
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--kora-green);
+  color: var(--kora-wine);
 }
 
 .kora-catalog__detail-name {
   margin: 0 0 6px;
-  font-size: 1.55rem;
+  font-size: 2rem;
   font-weight: 750;
   letter-spacing: -0.02em;
   color: var(--kora-ink);
@@ -386,13 +454,13 @@
 }
 
 .kora-catalog__btn--primary {
-  background: var(--kora-green);
+  background: var(--kora-wine);
   color: var(--color-white);
-  box-shadow: 0 6px 16px color-mix(in srgb, var(--color-4) 28%, transparent);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--kora-wine) 28%, transparent);
 }
 
 .kora-catalog__btn--primary:hover {
-  background: var(--color-4);
+  background: var(--kora-wine);
   transform: translateY(-1px);
 }
 
@@ -446,7 +514,7 @@
   box-shadow:
     inset 0 0 0 10px var(--rim),
     inset 0 0 0 14px color-mix(in srgb, var(--rim) 35%, white),
-    0 0 0 4px var(--kora-green-soft),
+    0 0 0 4px var(--kora-wine-soft),
     0 16px 36px rgba(0,0,0,0.14);
 }
 
@@ -545,12 +613,12 @@
 }
 
 .kora-catalog__list-row:hover {
-  background: var(--kora-green-pale);
+  background: var(--kora-wine-pale);
 }
 
 .kora-catalog__list-row.is-selected {
-  background: var(--kora-green-pale);
-  border-left-color: var(--kora-green);
+  background: var(--kora-wine-pale);
+  border-left-color: var(--kora-wine);
 }
 
 .kora-catalog__list-name {
@@ -594,7 +662,7 @@
   width: 36px;
   height: 36px;
   border: 3px solid var(--kora-line);
-  border-top-color: var(--kora-green-soft);
+  border-top-color: var(--kora-wine-soft);
   border-radius: 50%;
   animation: koraSpin 0.7s linear infinite;
 }
@@ -701,4 +769,120 @@
 /* Ocultar calorías debajo de los platos */
 .kora-plate__kcal {
     display: none !important;
+}
+
+/* 1. El centro del toolbar debe crecer */
+.kora-catalog__toolbar-center {
+  flex: 1 1 auto;
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+  width: 100%;
+}
+
+/* 2. El wrap es el que limita el largo - AQUÍ está lo pequeño */
+.kora-catalog__search-wrap {
+  position: relative;
+  width: 100%;
+  max-width: 680px; /* súbelo a 750px si lo quieres extra largo, o 600px si normal */
+  min-width: 280px;
+  display: flex;
+  align-items: center;
+}
+
+/* 3. El input ocupa todo el wrap + más alto */
+.kora-catalog__search {
+  width: 100%;
+  height: 52px; /* antes 44px */
+  padding: 0 20px 0 48px;
+  border: 1px solid var(--kora-line);
+  border-radius: 999px;
+  background: var(--kora-white);
+  font-size: 1.05rem;
+  font-family: var(--font-2);
+  color: var(--kora-ink);
+  outline: none;
+  transition: border-color var(--kora-transition), box-shadow var(--kora-transition);
+}
+
+
+.kora-catalog__search-wrap {
+  position: relative;
+  width: 100%;
+  max-width: 680px;
+  display: block; /* NO flex, NO flex-direction: column */
+}
+
+.kora-catalog__search-icon {
+  position: absolute;
+  left: -50px;
+  top: 50%;
+  transform: translateY(-90%);
+  width: 40px;
+  height: 40px;
+  pointer-events: none;
+  opacity: 0.6;
+  z-index: 2;
+}
+
+.kora-catalog__search {
+  width: 100%;
+  display: block;
+  height: 52px;
+  padding: 0 20px 0 46px; /* deja hueco a la izquierda para la lupa */
+  border: 1px solid var(--kora-line);
+  border-radius: 999px;
+  background: var(--kora-white);
+  font-size: 1.05rem;
+  line-height: 52px; /* centra el texto verticalmente */
+  outline: none;
+}
+
+.kora-catalog__toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* Sube poquito los elementos de adentro */
+.kora-catalog__toolbar-right > * {
+  position: relative;
+  top: -10px; /* cambia a -2px / -6px / -8px según quieras */
+}
+/* ---------- PLATES GALLERY ---------- */
+.kora-catalog__gallery {
+  position: relative;
+  min-height: 520px;
+  display: flex;
+  justify-content: center;
+}
+
+.kora-catalog__plates {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 80px 72px; /* antes 48px 40px */
+  padding: 40px 32px 56px; /* antes 28px 20px 36px */
+  align-content: start;
+  justify-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: 920px; /* un poco más ancho para que no se apilen */
+  margin: 0 auto;
+}
+
+/* Individual plate card */
+.kora-plate {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  padding: 20px 16px;
+  width: 100%;
+  max-width: 180px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: transform var(--kora-transition);
+  text-align: center;
 }

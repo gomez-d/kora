@@ -38,7 +38,15 @@
       logout: "/api/identity/users/logout/",
       passwordResetRequest: "/api/identity/users/password-reset/",
       passwordResetConfirm: "/api/identity/users/password-reset/confirm/",
-      userDetail: "/api/identity/users/users/", 
+      userDetail: "/api/identity/users/users/",
+      userUpdate: "/api/identity/users/users/",
+      users: "/api/identity/users/users/",
+
+      // RBAC
+      roles: "/api/identity/rbac/roles/",
+      permissions: "/api/identity/rbac/permissions/",
+      userRoles: "/api/identity/rbac/user-roles/",
+      rolePermissions: "/api/identity/rbac/role-permissions/",
 
       
       businessHealth: "/api/business/health/",
@@ -47,6 +55,9 @@
       foodCategories: "/api/business/food-categories/",
       consumptions: "/api/business/consumptions/",
       nutritionalProgress: "/api/business/nutritional-progress/",
+      nutritionalRequirements: "/api/business/nutritional-requirements/",
+      nutritionalGoalProposal: "/api/business/nutritional-goals/proposal/",
+      nutritionalGoals: "/api/business/nutritional-goals/",
 
       
       llmRecommendations: "/api/business/ai/recommendations/",
@@ -56,7 +67,8 @@
 
       
       aiProcess: "/api/ai/process",
-      aiVisionAnalyze: "/api/ai/vision/analyze"
+      aiVisionAnalyze: "/api/ai/vision/analyze",
+      aiResults: "/api/ai/results/"
     },
 
     storageKeys: {

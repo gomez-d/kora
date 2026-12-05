@@ -52,8 +52,6 @@
             <section class="s-alimento">
                 <div class="s-alimento__container">
                     <h1 class="s-alimento__title">Historial de consumo</h1>
-                    <p class="s-alimento__subtitle">Revisa qué has consumido. Consulta restringida al usuario autenticado (HU-010, HU-011).</p>
-
                     <div class="s-history__filters">
                         <div class="s-alimento__field">
                             <label for="history-date-from">Desde</label>
@@ -63,13 +61,18 @@
                             <label for="history-date-to">Hasta</label>
                             <input type="date" id="history-date-to" class="s-alimento__input">
                         </div>
-                        <div class="s-alimento__field">
-                            <label for="history-food-filter">Alimento</label>
-                            <input type="search" id="history-food-filter" class="s-alimento__input" placeholder="Filtrar por nombre…">
-                        </div>
                         <div class="s-alimento__field s-history__filter-actions">
                             <label>&nbsp;</label>
-                            <button type="button" id="btn-history-filter" class="s-alimento__btn s-alimento__btn--primary">Aplicar</button>
+                            <button type="button" id="btn-history-filter" class="s-alimento__btn s-alimento__btn--consumo">Aplicar</button>
+                        </div>
+                    <div class="s-alimento__field s-history__search-field">
+                        <label for="history-food-filter">&nbsp;</label>
+                        <div class="s-history__search-wrap">
+                            <svg class="kora-catalog__search-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/>
+                                <path d="M20 20l-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                            </svg>
+                            <input type="search" id="history-food-filter" class="s-alimento__input" placeholder="Filtrar por nombre…">
                         </div>
                     </div>
 
@@ -97,9 +100,8 @@
                     </div>
 
                     <div id="history-empty" class="s-catalog__empty">
-                        <p>No hay registros de consumo en el periodo seleccionado.</p>
-                        <p class="s-alimento__hint">Cuando existan endpoints de consumo (HU-010), aquí aparecerán tus registros reales.</p>
-                        <a href="food_intake.html" class="s-alimento__btn s-alimento__btn--primary" style="margin-top:1rem;">Registrar un consumo</a>
+                        <p id="history-empty-msg">No hay registros de consumo en el periodo seleccionado.</p>
+                        <a href="food_intake.html" class="s-alimento__btn s-alimento__btn--consumo" style="margin-top:1rem;">Registrar un consumo</a>
                     </div>
                 </div>
             </section>

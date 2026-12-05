@@ -315,7 +315,7 @@
 
 .s-alimento__title {
     margin: 0 0 2rem;
-    font-family: var(--font-3, var(--font-3));
+    font-family: var(--font-2);
     font-size: clamp(4rem, 4vw, 2rem);
     font-weight: 700;
     letter-spacing: 0.03em;
@@ -332,12 +332,24 @@
 }
 
 .s-alimento__card {
-    background: var(--color-gray-3);
+    background: var( --color-success-content);
     border-radius: var(--main-card-radius);
     padding: 1.75rem;
     box-sizing: border-box;
 }
-
+.s-alimento__card_2 {
+    
+    border-radius: var(--color-5);
+    padding: 1.75rem;
+    box-sizing: border-box;
+}
+.s-intake__h3 {
+    transform: translateY(-100%);
+    color: var(--color-2-lighter);
+    text-align: center;
+    width: 100%;
+    display: block;
+}
 .s-alimento__card--form {
     display: flex;
     flex-direction: column;
@@ -380,11 +392,11 @@
 .s-alimento__select,
 .s-alimento__textarea {
     width: 100%;
-    padding: 0.65rem 2rem;
+    padding: 1rem 2rem;
     border: 1.5px solid var(--color-gray-10);
     border-radius: 6px;
     background: var(--color-white);
-    font-size: 0.95rem;
+    font-size: 1rem;
     color: var(--color-gray-17);
     transition: border-color 0.2s ease, box-shadow 0.2s ease;
     box-sizing: border-box;
@@ -442,48 +454,68 @@
     display: block;
 }
 
+
 .s-alimento__btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0.7rem 1.35rem;
-    border-radius: 6px;
-    font-size: 0.9rem;
-    font-weight: 600;
-    cursor: pointer;
-    border: none;
-    transition: background 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease;
-    text-decoration: none;
-    white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 48px;
+  padding: 0 24px;
+  border: 1.5px solid var(--color-1-darkest);
+  border-radius: 999px;
+  font-size: 1.05rem;
+  font-family: var(--font-3, inherit);
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background 0.25s ease, 
+              transform 0.15s ease, 
+              box-shadow 0.2s ease,
+              filter 0.2s ease;
 }
 
 .s-alimento__btn--primary {
-    background: var(--main-orange);
-    color: var(--color-white);
-}
-
-.s-alimento__btn--primary:hover {
-    background: var(--color-1-dark);
-    transform: translateY(-1px);
-    box-shadow: 0 4px 12px color-mix(in srgb, var(--color-1) 25%, transparent);
+    background: var(--color-2-light);
+    color: var(--color-1-darkest);
 }
 
 .s-alimento__btn--secondary {
-    background: var(--color-white);
-    color: var(--main-green);
-    border: 1.5px solid var(--main-green);
+    background: var(--color-2-dark);
+    color: var(--color-1-darkest);
 }
 
+/* MISMO hover para los dos */
+.s-alimento__btn--primary:hover,
 .s-alimento__btn--secondary:hover {
-    background: color-mix(in srgb, var(--color-4) 6%, transparent);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--color-1) 25%, transparent);
+    filter: brightness(0.96);
+}
+
+/* MISMO click para los dos */
+.s-alimento__btn--primary:active,
+.s-alimento__btn--secondary:active {
+    transform: translateY(0) scale(0.98);
+    box-shadow: none;
+    filter: brightness(0.92);
+}
+
+/* MISMO foco para los dos (accesibilidad) */
+.s-alimento__btn:focus-visible {
+    outline: 2px solid var(--color-1-darkest);
+    outline-offset: 3px;
 }
 
 .s-alimento__btn--registrar {
     background: var(--main-green);
-    color: var(--color-white);
+    color: var(--color-5);
     padding: 0.85rem 2.5rem;
     font-size: 1rem;
 }
+
 
 .s-alimento__btn--registrar:hover {
     background: var(--color-4);
@@ -491,6 +523,23 @@
     box-shadow: 0 4px 14px color-mix(in srgb, var(--color-4) 25%, transparent);
 }
 
+.s-alimento__btn--consumo {
+    background: var(--color-1-darkest);
+    color: var(--color-2-lighter);
+    padding: 0.85rem 2.5rem;
+    font-size: 1.5rem;
+    transform: translateY(-15px);
+    transition: background 0.25s ease,
+                transform 0.25s ease,
+                box-shadow 0.25s ease;
+}
+
+.s-alimento__btn--consumo:hover {
+    background: color-mix(in srgb, var(--color-1-darkest) 90%, black);
+    color: var(--color-2-lighter);
+    transform: translateY(-16px);
+    box-shadow: 0 3px 8px color-mix(in srgb, var(--color-1-darkest) 20%, transparent);
+}
 .s-alimento__actions-form {
     display: flex;
     justify-content: flex-end;
@@ -501,6 +550,9 @@
     display: flex;
     gap: 0.85rem;
     flex-wrap: wrap;
+    text-align: center;
+    width: 100%;
+    display: block;
 }
 
 .s-alimento__footer-actions {
@@ -527,8 +579,8 @@
 
 .s-alimento__hint {
     display: block;
-    font-size: 0.85rem;
-    color: var(--color-gray-12);
+    font-size: 1.5rem;
+    color: var(--color-2-lighter);
     margin-top: 0.35rem;
 }
 
@@ -929,12 +981,14 @@
     padding: 0.65rem 0.75rem;
     text-align: left;
     border-bottom: 1px solid var(--color-gray-4);
+    font-size: 1.5rem;
+    color: var(--color-1-lighter );
 }
 
 .s-history__table th {
-    background: var(--color-gray-2);
+    background: var(--color-6);
     font-weight: 600;
-    color: var(--color-gray-16);
+    color: var(--color-2-lighter);
 }
 
 .s-history__table tbody tr:hover {
@@ -1466,4 +1520,277 @@
         width: 42px;
         height: 42px;
     }
+}
+
+/* ==========================================================
+   Registrar consumo: tarjetas por alimento detectado
+   ========================================================== */
+
+.s-intake__photo {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 1.75rem;
+    align-items: center;
+}
+
+.s-intake__photo-side {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.s-intake__photo-side h3 {
+    margin: 0;
+}
+
+.s-intake__results {
+    margin-top: 2rem;
+}
+
+.s-intake__heading {
+    margin: 0 0 1rem;
+    font-size: 1.6rem;
+    color: var(--color-5);
+    font-size: var(--text-xxl);
+    line-height: 1.0448;
+    text-align: center;
+    width: 100%;
+    display: block;
+}
+
+.s-intake__shared {
+    margin-bottom: 1.25rem;
+}
+
+.s-intake__cards {
+    list-style: none;
+    margin: 0 0 1.25rem;
+    padding: 0;
+    display: grid;
+    gap: 1rem;
+}
+
+.s-intake__card {
+    background: var(--color-white);
+    border: 1.5px solid var(--color-5);
+    border-radius: var(--main-card-radius);
+    padding: 1.25rem 1.35rem;
+    display: grid;
+    gap: 0.9rem;
+}
+
+.s-intake__card.is-done {
+    border-color: var(--main-green);
+    background: color-mix(in srgb, var(--main-green) 7%, var(--color-white));
+}
+
+.s-intake__card.is-error {
+    border-color: #c0392b;
+}
+
+.s-intake__card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem;
+}
+
+.s-intake__food-name {
+    margin: 0;
+    font-size: 3rem;
+    color: var(--color-5);
+}
+
+.s-intake__badge {
+    display: inline-block;
+    margin-top: 0.2rem;
+    font-size: 1.2rem;
+    color: var(--color-4);
+}
+
+.s-intake__remove {
+    flex: 0 0 auto;
+    width: 2.2rem;
+    height: 2.2rem;
+    border: 1px solid var(--color-gray-7);
+    border-radius: 50%;
+    background: var(--color-white);
+    color: var(--color-gray-14);
+    font-size: 1.2rem;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.s-intake__remove:hover {
+    border-color: #c0392b;
+    color: #c0392b;
+}
+
+.s-intake__remove:focus-visible,
+.s-intake__qty-input:focus-visible {
+    outline: 2px solid var(--main-orange);
+    outline-offset: 2px;
+}
+
+.s-intake__card-fields {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+
+.s-intake__card-fields > label {
+    flex: 1 1 200px;
+    display: grid;
+    gap: 0.35rem;
+    font-size: 1.5rem;
+    font-weight: 600;
+    color: var(--color-gray-16);
+}
+
+.s-intake__qty {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.s-intake__qty .s-alimento__input {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.s-intake__qty-unit {
+    font-weight: 600;
+    color: var(--color-gray-14);
+}
+
+.s-intake__nutrition {
+    margin: 0;
+    font-size: 2rem;
+    color: var(--color-3-darker);
+}
+
+.s-intake__state {
+    margin: 0;
+    min-height: 1.2em;
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.s-intake__state.is-ok {
+    color: #2e7d32;
+}
+
+.s-intake__state.is-error {
+    color: #c0392b;
+}
+
+.s-intake__add {
+    display: grid;
+    gap: 0.4rem;
+    margin-bottom: 1rem;
+}
+
+.s-intake__add label {
+    font-size: 2rem;
+    font-weight: 600;
+    color: var(--color-5);
+}
+
+.s-intake__add-row {
+    display: flex;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+
+.s-intake__add-row select {
+    flex: 1 1 220px;
+}
+
+.s-intake__summary {
+    min-height: 1.4em;
+    margin: 0.5rem 0 0;
+    font-weight: 600;
+}
+
+.s-intake__actions {
+    flex-wrap: wrap;
+    gap: 0.85rem;
+}
+
+@media screen and (max-width: 800px) {
+    .s-intake__photo {
+        grid-template-columns: 1fr;
+    }
+}
+.s-history__search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.kora-catalog__search-icon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-125%);
+  width: 22px;
+  height: 22px;
+  pointer-events: none;
+  opacity: 0.6;
+  z-index: 2;
+}
+
+.s-history__search-wrap .s-alimento__input {
+  padding-left: 38px; /* espacio para que el texto no choque con el icono */
+  width: 100%;
+}
+
+.s-history__table-wrap {
+    width: 100%;
+    max-width: 1100px;
+    overflow-x: auto;
+    margin: 2rem auto 1.5rem;
+}
+
+.s-history__table {
+    width: 100%;
+    min-width: 850px;
+    border-collapse: collapse;
+    table-layout: auto;
+    font-size: 1.5rem;
+}
+
+.s-history__table th,
+.s-history__table td {
+    padding: 1.1rem 1.2rem;
+    text-align: center;
+    border-bottom: 1px solid var(--color-gray-4);
+    font-size: 2rem;
+    color: var(--color-1-darkest);
+    white-space: nowrap;
+}
+
+.s-history__table th {
+    background: var(--color-1-darkest);
+    font-weight: 600;
+    color: var(--color-2-lighter);
+}
+
+.s-history__table tbody tr:hover {
+    background: var(--color-gray-1);
+}
+
+.s-history__delete {
+    background: transparent;
+    border: none;
+    color: var(--color-1-darkest);
+    font-size: 1.5rem;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 0.4rem;
+    transition: color 0.2s ease;
+}
+
+.s-history__delete:hover {
+    color: var(--color-1-darkest);
 }

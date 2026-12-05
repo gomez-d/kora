@@ -57,6 +57,145 @@
     SATURATED_FAT: "Grasas saturadas"
   };
 
+// Traducciones exclusivamente para la presentación del catálogo.
+// Los nombres originales del backend nunca se modifican.
+var FOOD_TRANSLATIONS = {
+  almond: "Almendra",
+  almonds: "Almendras",
+  apple: "Manzana",
+  avocado: "Aguacate",
+  banana: "Plátano",
+  beef: "Carne de res",
+  beefsteak: "Bistec de res",
+  broccoli: "Brócoli",
+  butter: "Mantequilla",
+  cabbage: "Col",
+  carrot: "Zanahoria",
+  cauliflower: "Coliflor",
+  cheese: "Queso",
+  chicken: "Pollo",
+  chickenbreast: "Pechuga de pollo",
+  chickenegg: "Huevo",
+  egg: "Huevo",
+  eggs: "Huevos",
+  cucumber: "Pepino",
+  corn: "Maíz",
+  rice: "Arroz",
+  whiterice: "Arroz blanco",
+  brownrice: "Arroz integral",
+  beans: "Frijoles",
+  blackbeans: "Frijoles negros",
+  lentils: "Lentejas",
+  fish: "Pescado",
+  salmon: "Salmón",
+  tuna: "Atún",
+  shrimp: "Camarón",
+  pork: "Carne de cerdo",
+  potato: "Papa",
+  potatoes: "Papas",
+  sweetpotato: "Camote",
+  tomato: "Tomate",
+  lettuce: "Lechuga",
+  onion: "Cebolla",
+  garlic: "Ajo",
+  spinach: "Espinaca",
+  mushroom: "Champiñón",
+  mushrooms: "Champiñones",
+  orange: "Naranja",
+  oranges: "Naranjas",
+  strawberry: "Fresa",
+  strawberries: "Fresas",
+  blueberry: "Arándano",
+  blueberries: "Arándanos",
+  pineapple: "Piña",
+  mango: "Mango",
+  watermelon: "Sandía",
+  melon: "Melón",
+  grapes: "Uvas",
+  grape: "Uva",
+  pear: "Pera",
+  peach: "Durazno",
+  lemon: "Limón",
+  lime: "Limón verde",
+  papaya: "Papaya",
+  coconut: "Coco",
+  oats: "Avena",
+  oatmeal: "Avena cocida",
+  bread: "Pan",
+  wheatbread: "Pan integral",
+  pasta: "Pasta",
+  spaghetti: "Espagueti",
+  flour: "Harina",
+  milk: "Leche",
+  yogurt: "Yogur",
+  naturalyogurt: "Yogur natural",
+  honey: "Miel",
+  sugar: "Azúcar",
+  salt: "Sal",
+  oliveoil: "Aceite de oliva",
+  oil: "Aceite",
+  peanut: "Cacahuate",
+  peanuts: "Cacahuates",
+  peanutbutter: "Crema de cacahuate",
+  walnut: "Nuez",
+  walnuts: "Nueces",
+  cashew: "Nuez de la India",
+  cashews: "Nueces de la India",
+  eggplant: "Berenjena",
+  zucchini: "Calabacita",
+  bellpepper: "Pimiento",
+  pepper: "Pimienta",
+  peas: "Chícharos",
+  greenbeans: "Ejotes",
+  celery: "Apio",
+  beetroot: "Betabel",
+  beet: "Betabel",
+  radish: "Rábano",
+  asparagus: "Espárragos",
+  dates: "Dátiles",
+  raisins: "Pasas",
+  tofu: "Tofu",
+  quinoa: "Quinoa",
+  avocadooil: "Aceite de aguacate",
+  flaxseeds: "Semillas de sésamo",
+  frenchfries: "Papas fritas",
+  mashedpotatoes: "Puré de papa",
+};
+
+function normalizeFoodName(value) {
+  return String(value || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+}
+
+function getFoodDisplayName(food) {
+  var originalName = food && food.name ? String(food.name) : "Alimento sin nombre";
+  var key = normalizeFoodName(originalName);
+
+  return FOOD_TRANSLATIONS[key] || originalName;
+}
+
+function getFoodImage(food) {
+  if (!food) return "";
+
+  // Permite corregir nombres de archivos excepcionales.
+  var imageOverrides = {
+    almond: "almond",
+    chickenbreast: "chicken"
+  };
+
+  var key = normalizeFoodName(food.name);
+
+  if (!key) return "";
+
+  var filename = imageOverrides[key] || key;
+
+  // Las imágenes locales tienen prioridad.
+  return "../images/alimentos/" + filename + ".jpg";
+}
+
 
 
   function formatNum(value) {
@@ -161,28 +300,37 @@
     }
 
     
-    var imgSrc = food.image_url || food.image || "";
-    if (!imgSrc && selectedId) {
-      imgSrc = "../images/plates/" + selectedId + ".png";
-    }
-    if (detailImage) {
-      if (food.image_url || food.image) {
-        detailImage.src = food.image_url || food.image;
-        detailImage.alt = food.name || "";
-        detailImage.hidden = false;
-        if (detailPlate) detailPlate.hidden = true;
-      } else {
-        detailImage.hidden = true;
-        detailImage.removeAttribute("src");
-        if (detailPlate) detailPlate.hidden = false;
+    var imgSrc = getFoodImage(food);
+
+  if (detailImage) {
+    detailImage.onerror = function () {
+      detailImage.hidden = true;
+      detailImage.removeAttribute("src");
+
+      if (detailPlate) {
+        detailPlate.hidden = false;
       }
+    };
+
+    if (imgSrc) {
+      detailImage.src = imgSrc;
+      detailImage.alt = getFoodDisplayName(food);
+      detailImage.hidden = false;
+
+      if (detailPlate) detailPlate.hidden = true;
+    } else {
+      detailImage.hidden = true;
+      if (detailPlate) detailPlate.hidden = false;
     }
+  }
 
     if (detailCategory) {
       var cat = getCategoryName(food) || food.food_category || "";
       detailCategory.textContent = cat || "Alimento";
     }
-    if (detailName) detailName.textContent = food.name || "Alimento sin nombre";
+    if (detailName) {
+      detailName.textContent = getFoodDisplayName(food);
+    }
     if (detailPortion) {
       var portion = food.reference_portion || food.portion || food.serving_size || "";
       var unit = food.portion_unit || food.unit || "g";
@@ -271,16 +419,21 @@
       var disc = document.createElement("div");
       disc.className = "kora-plate__disc";
       
-      if (food.image_url || food.image) {
-        var img = document.createElement("img");
-        img.src = food.image_url || food.image;
-        img.alt = "";
-        disc.appendChild(img);
-      }
+      var image = document.createElement("img");
+      image.src = getFoodImage(food);
+      image.alt = getFoodDisplayName(food);
+      image.loading = "lazy";
+
+      image.onerror = function () {
+        image.remove();
+        disc.classList.add("kora-plate__disc--no-image");
+      };
+
+      disc.appendChild(image);
 
       var label = document.createElement("span");
       label.className = "kora-plate__label";
-      label.textContent = food.name || "Sin nombre";
+      label.textContent = getFoodDisplayName(food);
 
       var kcal = document.createElement("span");
       kcal.className = "kora-plate__kcal";
@@ -318,8 +471,9 @@
       var swatch = document.createElement("span");
       swatch.className = "kora-catalog__list-swatch kora-plate--" + colorIdx;
       nameCell.appendChild(swatch);
-      nameCell.appendChild(document.createTextNode(food.name || "Sin nombre"));
-
+      nameCell.appendChild(
+        document.createTextNode(getFoodDisplayName(food))
+      );
       function cell(val, unit) {
         var s = document.createElement("span");
         s.textContent = val !== null ? formatNum(val) + (unit || "") : "—";
@@ -377,6 +531,7 @@
 
     filtered = foods.filter(function (food) {
       var name = (food.name || "").toLowerCase();
+      var translatedName = getFoodDisplayName(food).toLowerCase();
       var cat = getCategoryName(food).toLowerCase();
       if (categoryFilter) {
         var catId = (food.category && food.category.id) || food.category_id || "";
@@ -385,7 +540,11 @@
         }
       }
       if (!query) return true;
-      return name.indexOf(query) !== -1 || cat.indexOf(query) !== -1;
+      return (
+        name.indexOf(query) !== -1 ||
+        translatedName.indexOf(query) !== -1 ||
+        cat.indexOf(query) !== -1
+      );
     });
 
     filtered.sort(function (a, b) {
