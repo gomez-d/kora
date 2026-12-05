@@ -1,8 +1,4 @@
-/**
- * Kora Admin Users — listado, búsqueda, detalle, desactivación y roles.
- * Backend: Identity /api/identity/users/users/ y /api/identity/rbac/*
- * Depende de: kora-config.js, kora-api.js, kora-session.js, kora-alerts.js
- */
+
 (function () {
   "use strict";
 
@@ -119,7 +115,6 @@
 
       var matchQ = !q || name.indexOf(q) !== -1 || email.indexOf(q) !== -1;
       var matchR = !roleVal || roles.indexOf(roleVal) !== -1;
-      // Endpoint solo lista activos; el filtro "inactivo" no devolverá filas
       var matchS =
         !statusVal ||
         statusVal === "activo" ||
@@ -213,9 +208,7 @@
       set("detail-role", rolesText);
       set("detail-status", "Activo");
       set("detail-date", user.date_of_birth || "—");
-
-      // Panel de asignación de roles si existe contenedor extra
-      var rolesBox = document.getElementById("detail-roles-actions");
+    var rolesBox = document.getElementById("detail-roles-actions");
       if (rolesBox) {
         rolesBox.innerHTML = "";
         var allRoles = [];
@@ -270,7 +263,6 @@
   async function deactivateUser(userId) {
     if (!confirm("¿Desactivar este usuario? (DELETE lógico en Identity)")) return;
     try {
-      // DELETE /api/identity/users/users/{id}/
       var path =
         (window.KoraConfig &&
           window.KoraConfig.endpoints &&
@@ -283,8 +275,7 @@
       if (detailPanel) detailPanel.hidden = true;
       loadUsers();
     } catch (err) {
-      // Fallback PATCH is_active si el backend lo aceptara
-      try {
+        try {
         await api.updateUser(userId, { is_active: false });
         showMsg("Usuario desactivado.");
         loadUsers();
@@ -294,7 +285,7 @@
     }
   }
 
-  // Eventos
+
   tbody.addEventListener("click", function (e) {
     var btn = e.target.closest("[data-action]");
     if (!btn) return;
@@ -334,7 +325,7 @@
     }
   });
 
-  // Si el script se carga después de DOMContentLoaded
+
   if (document.readyState !== "loading") {
     if (window.KoraSession && KoraSession.requireAuth) {
       KoraSession.requireAuth().then(function (ok) {

@@ -1,7 +1,4 @@
-/**
- * Kora Admin Roles & Permissions
- * Backend: Identity RBAC /api/identity/rbac/roles/, permissions/, role-permissions/
- */
+
 (function () {
   "use strict";
 

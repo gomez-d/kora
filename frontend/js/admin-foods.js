@@ -1,8 +1,4 @@
-/**
- * Kora Admin Foods — CRUD de catálogo de alimentos.
- * Backend: Business /api/business/foods/ y /api/business/food-categories/
- * Depende de: kora-config.js, kora-api.js, kora-session.js, kora-alerts.js
- */
+
 (function () {
   "use strict";
 

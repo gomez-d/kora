@@ -1,7 +1,4 @@
-/**
- * Kora Food Catalog – Professional plates + list view (Palmer-inspired)
- * Loads foods from API Gateway → svc-business and renders interactive plates.
- */
+
 (function () {
   "use strict";
 
@@ -56,9 +53,6 @@
     CHOLESTEROL: "Colesterol",
     SATURATED_FAT: "Grasas saturadas"
   };
-
-// Traducciones exclusivamente para la presentación del catálogo.
-// Los nombres originales del backend nunca se modifican.
 var FOOD_TRANSLATIONS = {
   almond: "Almendra",
   almonds: "Almendras",
@@ -180,7 +174,7 @@ function getFoodDisplayName(food) {
 function getFoodImage(food) {
   if (!food) return "";
 
-  // Permite corregir nombres de archivos excepcionales.
+
   var imageOverrides = {
     almond: "almond",
     chickenbreast: "chicken"
@@ -192,7 +186,6 @@ function getFoodImage(food) {
 
   var filename = imageOverrides[key] || key;
 
-  // Las imágenes locales tienen prioridad.
   return "../images/alimentos/" + filename + ".jpg";
 }
 
@@ -402,7 +395,6 @@ function getFoodImage(food) {
     });
   }
 
-  /* ---------- Render plates ---------- */
   function renderPlates(list) {
     if (!platesView) return;
     platesView.innerHTML = "";
@@ -452,7 +444,6 @@ function getFoodImage(food) {
     });
   }
 
-  /* ---------- Render list ---------- */
   function renderList(list) {
     if (!listBody) return;
     listBody.innerHTML = "";
@@ -511,7 +502,6 @@ function getFoodImage(food) {
     }
   }
 
-  /* ---------- Filter / sort ---------- */
   function getCategoryName(food) {
     if (!food) return "";
     if (food.category_name) return String(food.category_name);
@@ -564,8 +554,6 @@ function getFoodImage(food) {
         (query ? " encontrados" : " en el catálogo")
     );
   }
-
-  /* ---------- View toggle ---------- */
   function setView(view) {
     currentView = view;
     if (btnPlates) btnPlates.classList.toggle("is-active", view === "plates");
@@ -631,7 +619,7 @@ function getFoodImage(food) {
     sortSelect.addEventListener("change", filterAndSort);
   }
 
-  /* ---------- Load from API ---------- */
+
   async function loadFromApi() {
     if (loadingEl) loadingEl.hidden = false;
     if (emptyEl) emptyEl.hidden = true;

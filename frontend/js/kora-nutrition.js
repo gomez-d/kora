@@ -1,7 +1,4 @@
-/**
- * Kora nutrition UI wiring — profiles, consumptions, progress.
- * Depends on: kora-config.js, kora-api.js, kora-session.js
- */
+
 (function () {
   "use strict";
 

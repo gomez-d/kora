@@ -32,7 +32,7 @@
     min-height: 100vh;
 }
 
-/* ---------- Sidebar ---------- */
+
 .admin-sidebar {
     width: var(--admin-sidebar-width);
     flex-shrink: 0;
@@ -135,7 +135,7 @@
     color: var(--color-white);
 }
 
-/* ---------- Main area ---------- */
+
 .admin-main {
     flex: 1;
     margin-left: var(--admin-sidebar-width);
@@ -144,7 +144,7 @@
     min-width: 0;
 }
 
-/* ---------- Top header (admin variant) ---------- */
+
 .admin-topbar {
     position: sticky;
     top: 0;
@@ -220,7 +220,7 @@
     color: var(--admin-text);
 }
 
-/* ---------- Content ---------- */
+
 .admin-content {
     flex: 1;
     padding: 28px 32px 48px;
@@ -253,7 +253,7 @@
     font-size: 0.95rem;
 }
 
-/* ---------- Cards / KPI ---------- */
+
 .admin-kpi-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
@@ -296,7 +296,7 @@
     color: var(--admin-accent);
 }
 
-/* ---------- Section cards ---------- */
+
 .admin-card {
     background: var(--admin-card);
     border: 1px solid var(--admin-border);
@@ -327,7 +327,7 @@
     margin: 0;
 }
 
-/* ---------- Toolbar (search + filters) ---------- */
+
 .admin-toolbar {
     display: flex;
     flex-wrap: wrap;
@@ -385,7 +385,7 @@
     height: 42px;
 }
 
-/* ---------- Buttons ---------- */
+
 .admin-btn {
     display: inline-flex;
     align-items: center;
@@ -454,7 +454,7 @@
     font-size: 0.8rem;
 }
 
-/* ---------- Tables ---------- */
+
 .admin-table-wrap {
     overflow-x: auto;
     margin: 0 -4px;
@@ -494,7 +494,7 @@
     gap: 6px;
 }
 
-/* ---------- Status badges ---------- */
+
 .admin-badge {
     display: inline-flex;
     align-items: center;
@@ -540,7 +540,7 @@
     color: var(--admin-warning);
 }
 
-/* ---------- Form layout ---------- */
+
 .admin-form {
     max-width: 720px;
 }
@@ -578,7 +578,7 @@
     border-top: 1px solid var(--admin-border);
 }
 
-/* ---------- Quick links / activity ---------- */
+
 .admin-quick-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
@@ -646,7 +646,7 @@
     font-weight: 600;
 }
 
-/* ---------- Empty / helper ---------- */
+
 .admin-empty {
     text-align: center;
     padding: 40px 20px;
@@ -663,7 +663,7 @@
     margin-bottom: 20px;
 }
 
-/* ---------- Modal (food form) ---------- */
+
 .admin-modal {
     position: fixed;
     inset: 0;
@@ -722,7 +722,7 @@
     margin: 0 0 20px;
 }
 
-/* ---------- Detail panel (user) ---------- */
+
 .admin-detail-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
@@ -744,7 +744,7 @@
     font-size: 0.95rem;
 }
 
-/* ---------- Responsive ---------- */
+
 @media (max-width: 960px) {
     .admin-sidebar {
         transform: translateX(-100%);

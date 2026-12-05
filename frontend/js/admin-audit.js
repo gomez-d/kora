@@ -1,10 +1,4 @@
-/**
- * Kora Admin Audit
- * Los eventos de auditoría se almacenan en svc-unstructured-data (MongoDB, colección logs / identity-events).
- * El API Gateway NO expone actualmente una ruta pública de consulta de auditoría hacia el Frontend.
- * Solo se registran eventos de forma interna (Gateway → Unstructured).
- * Esta pantalla informa el estado real y no inventa datos.
- */
+
 (function () {
   "use strict";
 

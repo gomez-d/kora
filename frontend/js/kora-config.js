@@ -1,20 +1,4 @@
-/**
- * Kora frontend configuration.
- *
- * Routes are aligned with the API Gateway:
- *   /api/identity/*  → svc-identity  (/api/users/*)
- *   /api/business/*  → svc-business  (/api/*)
- *   /api/ai/*        → svc-ai
- *
- * Preferred AI flow (HU-041..045): Frontend → Gateway → Business → Redis → AI
- *   POST /api/business/ai/recommendations/
- *   GET  /api/business/ai-requests/{id}/status/
- *   POST /api/business/food-recognition/
- *   POST /api/business/food-recognition/{id}/confirm/
- *
- * When served behind nginx (same origin), API_BASE is empty so requests use
- * relative /api/... paths that the gateway proxies correctly.
- */
+
 (function (global) {
   "use strict";
 

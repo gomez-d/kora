@@ -1,27 +1,9 @@
-/**
- * Kora Vision – reconocimiento asíncrono de alimentos (HU-042 / HU-045)
- *
- * Responsabilidad única: subir la foto, esperar el resultado de la IA y
- * AVISAR a la pantalla mediante eventos. No toca campos de alimentos ni
- * registra consumos (eso lo hace kora-nutrition.js).
- *
- * Flujo con el backend (svc-business, vía gateway):
- *   POST /api/business/food-recognition/                  → 202 { request_id }
- *   GET  /api/business/ai-requests/{id}/status/           → processing | completed | failed
- *   POST /api/business/food-recognition/{id}/confirm/     → confirma / rechaza
- *
- * Eventos que emite (document):
- *   kora:vision:reset        – se eligió otra foto; hay que limpiar resultados
- *   kora:vision:detections   – detail: { requestId, detections: [{food, confidence}] }
- *   kora:vision:empty        – el análisis terminó sin alimentos
- *
- * Depende de: kora-config.js, kora-api.js
- */
+
 (function () {
   "use strict";
 
   var POLL_INTERVAL_MS = 2000;
-  var MAX_POLLS = 90; // ~3 minutos
+  var MAX_POLLS = 90; 
 
   var fileInput = document.getElementById("alimento-file");
   var previewImg = document.getElementById("alimento-preview-img");
@@ -31,8 +13,6 @@
     : null;
   var btnAnalyze = document.getElementById("btn-obtener-ingredientes");
   var statusEl = document.getElementById("alimento-status");
-
-  // Si la página no tiene el bloque de foto, el módulo no hace nada.
   if (!fileInput && !btnAnalyze) {
     window.KoraVision = {
       getCurrentRequestId: function () { return null; },
@@ -59,7 +39,7 @@
   function setStatus(msg, isError) {
     if (!statusEl) return;
     statusEl.textContent = msg || "";
-    statusEl.style.color = isError ? "#c0392b" : "#2c3e50";
+    statusEl.style.color = isError ? "hsla(28, 25%, 96%, 1)" : "--color-2";
   }
 
   function setLoading(isLoading) {
@@ -97,7 +77,6 @@
   }
 
   async function pollOnce() {
-    // Evita solapar peticiones si el backend tarda más que el intervalo.
     if (polling || !currentRequestId) return;
     polling = true;
     var requestId = currentRequestId;
@@ -106,7 +85,6 @@
       pollCount += 1;
       var data = await KoraApi.getAiRequestStatus(requestId);
 
-      // El usuario cambió de foto mientras esperábamos.
       if (requestId !== currentRequestId) return;
 
       if (data.status === "processing" || data.status === "pending") {
@@ -220,14 +198,7 @@
     });
   }
 
-  /**
-   * Confirma ante el backend los alimentos que el usuario revisó.
-   * El backend exige la confirmación antes de aceptar un consumo con
-   * `recognition_request_id` (HU-045). Es idempotente: si ya estaba
-   * confirmado (409 already_confirmed) se considera correcto.
-   *
-   * @param {Array<{food:string, confidence:number}>} foods
-   */
+
   async function confirm(foods) {
     if (!currentRequestId) return false;
     if (confirmed) return true;
@@ -254,8 +225,6 @@
     storeConfirmedId(currentRequestId);
     return true;
   }
-
-  /** Rechaza el resultado de la IA (el backend lo marca como rechazado). */
   async function reject() {
     if (!currentRequestId) return false;
     try {

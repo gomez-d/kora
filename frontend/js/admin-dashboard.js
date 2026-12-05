@@ -1,7 +1,4 @@
-/**
- * Kora Admin Dashboard — indicadores reales desde Identity + Business.
- * Depende de: kora-config.js, kora-api.js, kora-session.js
- */
+
 (function () {
   "use strict";
 

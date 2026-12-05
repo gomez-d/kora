@@ -1,15 +1,7 @@
 
-/**
- * kora-password-reset.js
- * Gestiona la recuperación y el restablecimiento de contraseñas.
- * Todas las peticiones se realizan mediante KoraApi y el API Gateway.
- */
 (function () {
     "use strict";
 
-    /**
-     * Muestra mensajes al usuario.
-     */
     function showMessage(element, message, isError) {
         if (!element) return;
 
@@ -20,9 +12,6 @@
         element.setAttribute("role", isError ? "alert" : "status");
     }
 
-    /**
-     * Comprueba que la API esté disponible.
-     */
     function apiAvailable() {
         return (
             typeof KoraApi !== "undefined" &&
@@ -31,9 +20,7 @@
         );
     }
 
-    /**
-     * Obtiene un mensaje según el error HTTP.
-     */
+
     function getErrorMessage(error, operation) {
         if (!error || !error.status) {
             return "No se pudo establecer conexión con el servidor.";
@@ -59,10 +46,6 @@
 
         return "No fue posible procesar la solicitud. Inténtalo nuevamente.";
     }
-
-    // =========================================================
-    // RECUPERACIÓN DE CONTRASEÑA
-    // =========================================================
 
     var forgotForm = document.getElementById("forgotPasswordForm");
 
@@ -127,9 +110,6 @@
         });
     }
 
-    // =========================================================
-    // RESTABLECIMIENTO DE CONTRASEÑA
-    // =========================================================
 
     var resetForm = document.getElementById("resetPasswordForm");
 
