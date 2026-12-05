@@ -1,5 +1,7 @@
 import logging
 
+from pymongo.errors import PyMongoError
+
 from rest_framework import status
 from rest_framework.exceptions import (
     AuthenticationFailed,
@@ -14,8 +16,14 @@ from rest_framework.views import exception_handler
 from rest_framework.response import Response
 
 from .activity_parsers import ActivityRequestTooLargeError
+from .activity_repository import (
+    ActivityEventConflictError,
+    ActivityStorageUnavailableError,
+)
+
 
 logger = logging.getLogger(__name__)
+
 
 ACTIVITY_EXCEPTION_RESPONSES = {
     AuthenticationFailed: (
@@ -49,15 +57,57 @@ ACTIVITY_EXCEPTION_RESPONSES = {
     ActivityRequestTooLargeError: (
         "activity_event_too_large",
         "The activity event request exceeds the allowed size.",
-    )
+    ),
 }
 
 
 def activity_exception_handler(exc, context):
     """Return standardized and sanitized activity endpoint errors."""
 
+    # Handle activity event identifier conflicts.
+    if isinstance(exc, ActivityEventConflictError):
+        return Response(
+            {
+                "success": False,
+                "code": "activity_event_conflict",
+                "message": (
+                    "The event identifier already exists "
+                    "with different content."
+                ),
+            },
+            status=status.HTTP_409_CONFLICT,
+        )
+
+    # Handle MongoDB and activity storage failures.
+    if isinstance(
+        exc,
+        (
+            ActivityStorageUnavailableError,
+            PyMongoError,
+        ),
+    ):
+        logger.error(
+            "Activity event persistence failed. "
+            "Exception type: %s",
+            type(exc).__name__,
+        )
+
+        return Response(
+            {
+                "success": False,
+                "code": "activity_storage_unavailable",
+                "message": (
+                    "Activity event persistence "
+                    "is currently unavailable."
+                ),
+            },
+            status=status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
+
+    # Handle standard Django REST Framework exceptions.
     response = exception_handler(exc, context)
 
+    # Handle unexpected internal errors.
     if response is None:
         logger.error(
             "Unexpected activity event processing error. "
@@ -77,6 +127,7 @@ def activity_exception_handler(exc, context):
             status=status.HTTP_500_INTERNAL_SERVER_ERROR,
         )
 
+    # Standardize recognized HTTP exceptions.
     for exception_type, error_details in (
         ACTIVITY_EXCEPTION_RESPONSES.items()
     ):
@@ -91,6 +142,7 @@ def activity_exception_handler(exc, context):
 
             return response
 
+    # Sanitize other framework-generated errors.
     response.data = {
         "success": False,
         "code": "request_error",

@@ -2,10 +2,22 @@ from copy import deepcopy
 from unittest.mock import patch
 from uuid import uuid4
 
+from bson import ObjectId
+
 from django.test import SimpleTestCase, override_settings
+
+from pymongo.errors import (
+    ServerSelectionTimeoutError,
+    OperationFailure,
+)
 
 from rest_framework import status
 from rest_framework.test import APIClient
+
+from documents.activity_repository import (
+    ActivityEventConflictError,
+    ActivityStorageUnavailableError,
+)
 
 
 TEST_ACTIVITY_SERVICE_TOKENS = {
@@ -19,12 +31,13 @@ TEST_ACTIVITY_SERVICE_TOKENS = {
     ACTIVITY_SERVICE_TOKENS=TEST_ACTIVITY_SERVICE_TOKENS
 )
 class ActivityEndpointTests(SimpleTestCase):
-    """Test HTTP activity event reception and error handling."""
+    """Test activity event reception, persistence and error handling."""
 
     def setUp(self):
         self.client = APIClient()
         self.url = "/api/documents/activity-events/"
         self.user_id = str(uuid4())
+        self.object_id = str(ObjectId())
 
         self.document = {
             "event_id": str(uuid4()),
@@ -39,7 +52,23 @@ class ActivityEndpointTests(SimpleTestCase):
             "metadata": {},
         }
 
+        # Authenticate the default producing service.
         self.authenticate_service("svc-identity")
+
+        # Mock persistence to prevent real MongoDB operations.
+        self.repository_patcher = patch(
+            "documents.activity_views.store_activity_event"
+        )
+
+        self.repository = self.repository_patcher.start()
+
+        self.addCleanup(
+            self.repository_patcher.stop
+        )
+
+        self.repository.side_effect = (
+            self.build_created_result
+        )
 
     def authenticate_service(self, service_name):
         token = TEST_ACTIVITY_SERVICE_TOKENS[service_name]
@@ -47,6 +76,17 @@ class ActivityEndpointTests(SimpleTestCase):
         self.client.credentials(
             HTTP_AUTHORIZATION=f"Bearer {token}"
         )
+
+    def build_created_result(self, document):
+        """Build a simulated successful persistence result."""
+
+        return {
+            "created": True,
+            "document": {
+                **deepcopy(document),
+                "_id": self.object_id,
+            },
+        }
 
     def assert_error_response(
         self,
@@ -73,6 +113,40 @@ class ActivityEndpointTests(SimpleTestCase):
             {"success", "code", "message"},
         )
 
+    def assert_success_response(
+        self,
+        response,
+        expected_status,
+        expected_code,
+        event_id,
+    ):
+        self.assertEqual(
+            response.status_code,
+            expected_status,
+        )
+
+        self.assertTrue(response.data["success"])
+
+        self.assertEqual(
+            response.data["code"],
+            expected_code,
+        )
+
+        self.assertIn("message", response.data)
+
+        self.assertEqual(
+            response.data["data"],
+            {
+                "id": self.object_id,
+                "event_id": event_id,
+            },
+        )
+
+        self.assertEqual(
+            set(response.data.keys()),
+            {"success", "code", "message", "data"},
+        )
+
     def test_valid_identity_event(self):
         response = self.client.post(
             self.url,
@@ -80,10 +154,15 @@ class ActivityEndpointTests(SimpleTestCase):
             format="json",
         )
 
-        self.assert_error_response(
+        self.assert_success_response(
             response,
-            status.HTTP_503_SERVICE_UNAVAILABLE,
-            "activity_storage_unavailable",
+            status.HTTP_201_CREATED,
+            "activity_event_created",
+            self.document["event_id"],
+        )
+
+        self.repository.assert_called_once_with(
+            self.document
         )
 
     def test_valid_business_event(self):
@@ -108,10 +187,15 @@ class ActivityEndpointTests(SimpleTestCase):
             format="json",
         )
 
-        self.assert_error_response(
+        self.assert_success_response(
             response,
-            status.HTTP_503_SERVICE_UNAVAILABLE,
-            "activity_storage_unavailable",
+            status.HTTP_201_CREATED,
+            "activity_event_created",
+            document["event_id"],
+        )
+
+        self.repository.assert_called_once_with(
+            document
         )
 
     def test_valid_ai_event(self):
@@ -137,10 +221,195 @@ class ActivityEndpointTests(SimpleTestCase):
             format="json",
         )
 
+        self.assert_success_response(
+            response,
+            status.HTTP_201_CREATED,
+            "activity_event_created",
+            document["event_id"],
+        )
+
+        self.repository.assert_called_once_with(
+            document
+        )
+
+    def test_valid_worker_event(self):
+        self.authenticate_service("svc-ai")
+
+        document = deepcopy(self.document)
+
+        document.update({
+            "event": "ai_processing_retried",
+            "category": "worker_operations",
+            "service": "svc-ai",
+            "actor_id": None,
+            "data": {
+                "request_id": str(uuid4()),
+                "message_id": "1796106240000-0",
+                "attempt_number": 2,
+            },
+        })
+
+        response = self.client.post(
+            self.url,
+            document,
+            format="json",
+        )
+
+        self.assert_success_response(
+            response,
+            status.HTTP_201_CREATED,
+            "activity_event_created",
+            document["event_id"],
+        )
+
+        self.repository.assert_called_once_with(
+            document
+        )
+
+    def test_identical_event_returns_idempotent_success(self):
+        self.repository.side_effect = None
+
+        self.repository.return_value = {
+            "created": False,
+            "document": {
+                **deepcopy(self.document),
+                "_id": self.object_id,
+            },
+        }
+
+        response = self.client.post(
+            self.url,
+            self.document,
+            format="json",
+        )
+
+        self.assert_success_response(
+            response,
+            status.HTTP_200_OK,
+            "activity_event_already_exists",
+            self.document["event_id"],
+        )
+
+        self.repository.assert_called_once_with(
+            self.document
+        )
+
+    def test_conflicting_event_identifier(self):
+        self.repository.side_effect = (
+            ActivityEventConflictError(
+                "Synthetic event conflict."
+            )
+        )
+
+        response = self.client.post(
+            self.url,
+            self.document,
+            format="json",
+        )
+
+        self.assert_error_response(
+            response,
+            status.HTTP_409_CONFLICT,
+            "activity_event_conflict",
+        )
+
+        self.assertNotIn(
+            "Synthetic event conflict.",
+            response.content.decode("utf-8"),
+        )
+
+    def test_activity_storage_unavailable(self):
+        self.repository.side_effect = (
+            ActivityStorageUnavailableError(
+                "Synthetic storage failure."
+            )
+        )
+
+        with self.assertLogs(
+            "documents.activity_exceptions",
+            level="ERROR",
+        ) as captured_logs:
+            response = self.client.post(
+                self.url,
+                self.document,
+                format="json",
+            )
+
         self.assert_error_response(
             response,
             status.HTTP_503_SERVICE_UNAVAILABLE,
             "activity_storage_unavailable",
+        )
+
+        self.assertNotIn(
+            "Synthetic storage failure.",
+            response.content.decode("utf-8"),
+        )
+
+        self.assertNotIn(
+            "Synthetic storage failure.",
+            "\n".join(captured_logs.output),
+        )
+
+    def test_mongodb_connection_failure(self):
+        self.repository.side_effect = (
+            ServerSelectionTimeoutError(
+                "Synthetic MongoDB connection failure."
+            )
+        )
+
+        with self.assertLogs(
+            "documents.activity_exceptions",
+            level="ERROR",
+        ) as captured_logs:
+            response = self.client.post(
+                self.url,
+                self.document,
+                format="json",
+            )
+
+        self.assert_error_response(
+            response,
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "activity_storage_unavailable",
+        )
+
+        self.assertNotIn(
+            "Synthetic MongoDB connection failure.",
+            response.content.decode("utf-8"),
+        )
+
+        self.assertNotIn(
+            "Synthetic MongoDB connection failure.",
+            "\n".join(captured_logs.output),
+        )
+
+    def test_mongodb_operation_failure(self):
+        self.repository.side_effect = (
+            OperationFailure(
+                "Synthetic MongoDB operation failure."
+            )
+        )
+
+        with self.assertLogs(
+            "documents.activity_exceptions",
+            level="ERROR",
+        ):
+            response = self.client.post(
+                self.url,
+                self.document,
+                format="json",
+            )
+
+        self.assert_error_response(
+            response,
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "activity_storage_unavailable",
+        )
+
+        self.assertNotIn(
+            "Synthetic MongoDB operation failure.",
+            response.content.decode("utf-8"),
         )
 
     def test_invalid_json(self):
@@ -155,6 +424,8 @@ class ActivityEndpointTests(SimpleTestCase):
             status.HTTP_400_BAD_REQUEST,
             "invalid_activity_event",
         )
+
+        self.repository.assert_not_called()
 
     def test_invalid_document_structure(self):
         document = deepcopy(self.document)
@@ -172,6 +443,8 @@ class ActivityEndpointTests(SimpleTestCase):
             "invalid_activity_event",
         )
 
+        self.repository.assert_not_called()
+
     def test_empty_document(self):
         response = self.client.post(
             self.url,
@@ -184,6 +457,8 @@ class ActivityEndpointTests(SimpleTestCase):
             status.HTTP_400_BAD_REQUEST,
             "invalid_activity_event",
         )
+
+        self.repository.assert_not_called()
 
     def test_unsupported_media_type(self):
         response = self.client.post(
@@ -198,6 +473,8 @@ class ActivityEndpointTests(SimpleTestCase):
             "unsupported_media_type",
         )
 
+        self.repository.assert_not_called()
+
     def test_get_method_not_allowed(self):
         response = self.client.get(self.url)
 
@@ -206,6 +483,8 @@ class ActivityEndpointTests(SimpleTestCase):
             status.HTTP_405_METHOD_NOT_ALLOWED,
             "method_not_allowed",
         )
+
+        self.repository.assert_not_called()
 
     def test_put_method_not_allowed(self):
         response = self.client.put(
@@ -220,6 +499,8 @@ class ActivityEndpointTests(SimpleTestCase):
             "method_not_allowed",
         )
 
+        self.repository.assert_not_called()
+
     def test_delete_method_not_allowed(self):
         response = self.client.delete(self.url)
 
@@ -228,6 +509,8 @@ class ActivityEndpointTests(SimpleTestCase):
             status.HTTP_405_METHOD_NOT_ALLOWED,
             "method_not_allowed",
         )
+
+        self.repository.assert_not_called()
 
     def test_oversized_http_request(self):
         body = '{"content":"' + ("a" * 16384) + '"}'
@@ -244,6 +527,8 @@ class ActivityEndpointTests(SimpleTestCase):
             "activity_event_too_large",
         )
 
+        self.repository.assert_not_called()
+
     def test_oversized_activity_document(self):
         document = deepcopy(self.document)
         document["unexpected_field"] = "a" * 8192
@@ -259,6 +544,8 @@ class ActivityEndpointTests(SimpleTestCase):
             status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
             "activity_event_too_large",
         )
+
+        self.repository.assert_not_called()
 
     def test_sensitive_information_is_not_exposed(self):
         document = deepcopy(self.document)
@@ -283,6 +570,8 @@ class ActivityEndpointTests(SimpleTestCase):
             "synthetic-sensitive-value",
             response.content.decode("utf-8"),
         )
+
+        self.repository.assert_not_called()
 
     @patch(
         "documents.activity_serializers.validate_activity_event"
@@ -315,5 +604,38 @@ class ActivityEndpointTests(SimpleTestCase):
 
         self.assertNotIn(
             "synthetic-internal-error",
+            "\n".join(captured_logs.output),
+        )
+
+        self.repository.assert_not_called()
+
+    def test_unexpected_repository_error(self):
+        self.repository.side_effect = RuntimeError(
+            "synthetic-repository-error"
+        )
+
+        with self.assertLogs(
+            "documents.activity_exceptions",
+            level="ERROR",
+        ) as captured_logs:
+            response = self.client.post(
+                self.url,
+                self.document,
+                format="json",
+            )
+
+        self.assert_error_response(
+            response,
+            status.HTTP_500_INTERNAL_SERVER_ERROR,
+            "internal_error",
+        )
+
+        self.assertNotIn(
+            "synthetic-repository-error",
+            response.content.decode("utf-8"),
+        )
+
+        self.assertNotIn(
+            "synthetic-repository-error",
             "\n".join(captured_logs.output),
         )

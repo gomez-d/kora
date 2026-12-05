@@ -14,6 +14,7 @@ from .activity_serializers import (
 )
 from .activity_exceptions import activity_exception_handler
 from .activity_parsers import ActivityJSONParser
+from .activity_repository import store_activity_event
 
 
 class ActivityEventCreateView(APIView):
@@ -85,14 +86,32 @@ class ActivityEventCreateView(APIView):
 
         # Persistence will be integrated in a subsequent subtask.
         # Do not acknowledge storage before it actually occurs.
+        result = store_activity_event(validated_document)
+
+        stored_document = result["document"]
+        created = result["created"]
+
         return Response(
             {
-                "success": False,
-                "code": "activity_storage_unavailable",
-                "message": (
-                    "Activity event persistence "
-                    "is currently unavailable."
+                "success": True,
+                "code": (
+                    "activity_event_created"
+                    if created
+                    else "activity_event_already_exists"
                 ),
+                "message": (
+                    "Activity event stored successfully."
+                    if created
+                    else "Activity event was already stored."
+                ),
+                "data": {
+                    "id": stored_document["_id"],
+                    "event_id": stored_document["event_id"],
+                },
             },
-            status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            status=(
+                status.HTTP_201_CREATED
+                if created
+                else status.HTTP_200_OK
+            ),
         )
