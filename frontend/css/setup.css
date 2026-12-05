@@ -8,21 +8,30 @@
     font-size: clamp(8rem, 10vw, 5rem);
     line-height: 1.15;
     padding-top: 0;
-}
-.s-footer--main {
-    background-color: #151312 !important;
-}
-.ss-copyright{
-    color: #fff !important;
+    font-family: var(--font-1);
 }
 
-.s-alimento__title{
-    color: #FA9572 !important;
+.s-footer--main {
+    background-color: var(--color-gray-19) !important;
 }
+
+.ss-copyright {
+    color: var(--color-white) !important;
+    font-family: var(--font-3);
+}
+
+.s-alimento__title {
+    color: var(--color-1-light) !important;
+    font-family: var(--font-1);
+}
+
 .titulo-paso {
     margin-top: 1.5rem;
-    color:#364238!important;
+    color: var(--color-4) !important;
+    font-family: var(--font-2);
 }
+
 .s-alimento__field label {
-    color: #aa112e  !important;
+    color: var(--color-1-dark) !important;
+    font-family: var(--font-3);
 }

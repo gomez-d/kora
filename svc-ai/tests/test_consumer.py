@@ -1,3 +1,4 @@
+
 import json
 from unittest.mock import MagicMock, Mock, patch
 
@@ -40,15 +41,19 @@ def test_process_message_successfully():
     handler = Mock()
     consumer = build_consumer(handler, redis_client)
 
+    event = build_valid_event()
+    event["data"]["operation"] = "unknown_operation"
+
     with patch.object(consumer, "_heartbeat"):
         consumer.process_message(
             "1-0",
-            {"message": json.dumps(build_valid_event())},
+            {"message": json.dumps(event)},
         )
 
-    handler.assert_called_once_with(build_valid_event())
+    handler.assert_called_once_with(event)
 
     pipeline = redis_client.pipeline.return_value
+
     redis_client.pipeline.assert_called_once_with(transaction=True)
 
     pipeline.xack.assert_called_once_with(
@@ -56,9 +61,11 @@ def test_process_message_successfully():
         "ai-workers",
         "1-0",
     )
+
     pipeline.delete.assert_called_once_with(
         "ai:requests:retries:1-0"
     )
+
     pipeline.execute.assert_called_once()
 
 
@@ -75,7 +82,9 @@ def test_invalid_message_moves_to_dead_letter():
     handler.assert_not_called()
 
     pipeline = redis_client.pipeline.return_value
+
     pipeline.xadd.assert_called_once()
+
     assert pipeline.xadd.call_args.args[0] == AI_DEAD_LETTER_STREAM
 
     pipeline.xack.assert_called_once_with(
@@ -83,6 +92,7 @@ def test_invalid_message_moves_to_dead_letter():
         "ai-workers",
         "2-0",
     )
+
     pipeline.execute.assert_called_once()
 
 
@@ -102,6 +112,7 @@ def test_processing_failure_increments_retry_counter():
     redis_client.incr.assert_called_once_with(
         "ai:requests:retries:3-0"
     )
+
     redis_client.xack.assert_not_called()
 
 
@@ -121,6 +132,7 @@ def test_maximum_retries_moves_message_to_dead_letter():
     pipeline = redis_client.pipeline.return_value
 
     pipeline.xadd.assert_called_once()
+
     assert pipeline.xadd.call_args.args[0] == AI_DEAD_LETTER_STREAM
 
     pipeline.xack.assert_called_once_with(
@@ -128,6 +140,7 @@ def test_maximum_retries_moves_message_to_dead_letter():
         "ai-workers",
         "4-0",
     )
+
     pipeline.execute.assert_called_once()
 
 
@@ -143,6 +156,7 @@ def test_recovery_moves_exhausted_message_to_dead_letter():
         [("5-0", fields)],
         [],
     )
+
     redis_client.get.return_value = "3"
 
     consumer.recover_pending_messages()
@@ -159,12 +173,15 @@ def test_recovery_moves_exhausted_message_to_dead_letter():
     handler.assert_not_called()
 
     pipeline = redis_client.pipeline.return_value
+
     pipeline.xadd.assert_called_once()
+
     pipeline.xack.assert_called_once_with(
         AI_REQUESTS_STREAM,
         "ai-workers",
         "5-0",
     )
+
     pipeline.execute.assert_called_once()
 
 
@@ -192,10 +209,15 @@ def test_unregistered_handler_keeps_message_pending():
         redis_client=redis_client,
     )
 
+    event = build_valid_event()
+
+    # Use an operation that is not registered.
+    event["data"]["operation"] = "unknown_operation"
+
     with patch.object(consumer, "_heartbeat"):
         consumer.process_message(
             "6-0",
-            {"message": json.dumps(build_valid_event())},
+            {"message": json.dumps(event)},
         )
 
     redis_client.incr.assert_not_called()
@@ -263,7 +285,9 @@ def test_run_receives_and_processes_event():
     handler.assert_called_once_with(event)
 
     assert redis_client.xreadgroup.call_count == 2
+
     pipeline = redis_client.pipeline.return_value
+
     pipeline.xack.assert_called_once_with(
         AI_REQUESTS_STREAM,
         "ai-workers",
@@ -306,6 +330,7 @@ def test_run_continues_after_unexpected_error():
         "10-0",
         {"message": "first"},
     )
+
     consumer.process_message.assert_any_call(
         "11-0",
         {"message": "second"},

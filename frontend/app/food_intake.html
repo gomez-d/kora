@@ -28,12 +28,7 @@
         <header class="kora-header">
             <div class="kora-header__inner">
 
-                <div class="kora-header__logo">
-                    <a href="#">
-                        <img src="../images/logo.svg" alt="Logo Kora">
-                        
-                    </a>
-                </div>
+
 
                 
                 <nav class="kora-header__nav kora-header__nav--left">
@@ -55,11 +50,7 @@
                     <a href="account_settings.html">AJUSTES</a>
                 </nav>
 
-                
-                <div class="kora-header__profile">
-                    <img src="../images/avatars/user-01.jpg" alt="Perfil">
-                    
-                </div>
+
 
             </div>
         </header>
@@ -132,14 +123,27 @@
                                               rows="4"
                                               readonly
                                               placeholder="Los alimentos identificados aparecerán aquí después de analizar la imagen…"></textarea>
-                                    <small class="s-alimento__hint">La foto no genera un registro automático. Debes confirmar el alimento y la cantidad.</small>
+                                    <small class="s-alimento__hint">La foto no genera un registro automático. Debes revisar, modificar si es necesario y confirmar los alimentos.</small>
                                 </div>
 
-                                <div class="s-alimento__actions-form">
-                                    <button type="button" id="btn-usar-deteccion" class="s-alimento__btn s-alimento__btn--secondary" disabled>
-                                        Usar detección seleccionada
-                                    </button>
+                                <div id="ai-confirmation-panel" class="s-alimento__ai-confirm" style="display:none; margin-top:1rem; padding:1rem; border:1px solid #e0e0e0; border-radius:12px; background:#f9fbf9;">
+                                    <h4 style="margin:0 0 .75rem; font-size:1rem;">Revisar y confirmar detecciones</h4>
+                                    <p class="s-alimento__hint" style="margin-bottom:.75rem;">Puedes editar el nombre, eliminar detecciones incorrectas y luego confirmar o rechazar el resultado.</p>
+                                    <ul id="ai-detections-list" class="s-alimento__detections-list" style="list-style:none; padding:0; margin:0 0 1rem;"></ul>
+                                    <div class="s-alimento__actions-form" style="display:flex; flex-wrap:wrap; gap:.5rem;">
+                                        <button type="button" id="btn-confirmar-deteccion" class="s-alimento__btn s-alimento__btn--primary">
+                                            Confirmar alimentos
+                                        </button>
+                                        <button type="button" id="btn-rechazar-deteccion" class="s-alimento__btn s-alimento__btn--secondary">
+                                            Rechazar resultado
+                                        </button>
+                                        <button type="button" id="btn-usar-deteccion" class="s-alimento__btn s-alimento__btn--secondary">
+                                            Usar detección en el formulario
+                                        </button>
+                                    </div>
                                 </div>
+
+                                <p id="alimento-status" class="s-alimento__hint" style="margin-top:.75rem;"></p>
 
                             </form>
                         </div>
@@ -216,49 +220,37 @@
             </div>
 
             <div class="kora-ai-button">
-                <button type="button" id="kora-ai-toggle" title="Habla con Kora AI">
+                <button type="button" id="kora-chat-toggle" title="Habla con Kora AI">
                     <img src="../images/cora.svg" alt="Kora">
                 </button>
-                <span class="kora-ai-label">Habla con Kora AI</span>
+                
             </div>
         </footer>
     </div>
 
     <script src="../js/plugins.js"></script>
     <script src="../js/main.js"></script>
-    <script src="../js/kora-alerts.js"></script>
-    <script src="../js/kora-vision.js"></script>
+    <script src="../js/kora-config.js"></script>
+    <script src="../js/kora-api.js"></script>
+    <script src="../js/kora-session.js"></script>
+    <script src="../js/kora-chat-ui.js"></script>
     <script src="../js/kora-llm.js"></script>
-
+    <script src="../js/kora-vision.js"></script>
+    <script src="../js/kora-nutrition.js"></script>
     <script>
-    
+        if (window.KoraSession) { KoraSession.requireAuth(); }
         (function () {
-            const fecha = document.getElementById('alimento-fecha');
-            const hora = document.getElementById('alimento-hora');
-            if (fecha && !fecha.value) {
-                const now = new Date();
-                fecha.value = now.toISOString().slice(0, 10);
-            }
-            if (hora && !hora.value) {
-                const now = new Date();
-                hora.value = now.toTimeString().slice(0, 5);
-            }
-        })();
-
-        (function () {
-            const params = new URLSearchParams(window.location.search);
-            const name = params.get('name');
+            var fecha = document.getElementById("alimento-fecha");
+            var hora = document.getElementById("alimento-hora");
+            if (fecha && !fecha.value) fecha.value = new Date().toISOString().slice(0, 10);
+            if (hora && !hora.value) hora.value = new Date().toTimeString().slice(0, 5);
+            var params = new URLSearchParams(window.location.search);
+            var name = params.get("name");
             if (name) {
-                const input = document.getElementById('alimento-nombre');
-                if (input) input.value = decodeURIComponent(name);
+                var input = document.getElementById("alimento-nombre");
+                if (input && !input.value) input.value = decodeURIComponent(name);
             }
         })();
     </script>
-    <script src="../js/kora-config.js"></script>
-<script src="../js/kora-api.js"></script>
-<script src="../js/kora-session.js"></script>
-<script>
-    KoraSession.requireAuth();
-</script>
 </body>
 </html>

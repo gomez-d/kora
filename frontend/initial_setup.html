@@ -96,83 +96,171 @@
                         </div>
 
                         <div class="s-alimento__footer-actions">
-                            <button type="button" id="btn-prev" class="s-alimento__btn s-alimento__btn--secondary" style="display:none;">Regresar</button>
-                            <button type="button" id="btn-next" class="s-alimento__btn s-alimento__btn--primary">Continuar</button>
-                            <button type="submit" id="btn-finish" class="s-alimento__btn s-alimento__btn--registrar" style="display:none;">Finalizar y guardar</button>
+                            <button type="button" id="btn-prev" class="s-alimento__btn s-alimento__btn--secondary btn--large" style="display:none;">Regresar</button>
+                            <button type="button" id="btn-next" class="s-alimento__btn s-alimento__btn--primary btn--large">Continuar</button>
+                            <button type="submit" id="btn-finish" class="s-alimento__btn s-alimento__btn--registrar btn--large" style="display:none;">Finalizar y guardar</button>
                         </div>
                     </form>
                 </div>
             </section>
         </article>
 
-        <footer class="s-footer--main">
-            <div class="row s-footer__bottom">
-                <div class="column xl-4 lg-12">
-                    <p class="ss-copyright"><span>© Copyright KORA 2026</span></p>
+    <footer class="s-footer">
+
+                <div class="row s-footer__bottom">
+
+                    <div class="column xl-6 lg-12">
+                        <p class="ss-copyright">
+                            <span>© Copyright KORA 2026</span>
+                        </p>
+                    </div>
+
                 </div>
-            </div>
-        </footer>
+
+            </footer>
+
     </div>
 
     <script src="js/plugins.js"></script>
     <script src="js/main.js"></script>
+    <script src="js/kora-config.js"></script>
+    <script src="js/kora-api.js"></script>
+    <script src="js/kora-session.js"></script>
     <script>
         (function () {
-            let current = 1;
-            const total = 3;
-            const steps = [1,2,3].map(n => document.getElementById('step-' + n));
-            const indicator = document.getElementById('step-indicator');
-            const fill = document.getElementById('progress-fill');
-            const btnPrev = document.getElementById('btn-prev');
-            const btnNext = document.getElementById('btn-next');
-            const btnFinish = document.getElementById('btn-finish');
+            "use strict";
 
-            function showStep(n) {
-                steps.forEach((s,i) => s.style.display = (i+1 === n) ? 'block' : 'none');
-                indicator.textContent = 'Paso ' + n + ' de ' + total;
-                fill.style.width = (n / total * 100) + '%';
-                btnPrev.style.display = n > 1 ? 'inline-block' : 'none';
-                btnNext.style.display = n < total ? 'inline-block' : 'none';
-                btnFinish.style.display = n === total ? 'inline-block' : 'none';
+            // Require authenticated session (tokens obtained via auto-login after register)
+            if (window.KoraSession && typeof KoraSession.requireAuth === "function") {
+                KoraSession.requireAuth();
             }
 
-            btnNext.addEventListener('click', function () {
-                if (current < total) { current++; showStep(current); }
+            var current = 1;
+            var total = 3;
+            var steps = [1, 2, 3].map(function (n) {
+                return document.getElementById("step-" + n);
             });
-            btnPrev.addEventListener('click', function () {
-                if (current > 1) { current--; showStep(current); }
-            });
+            var indicator = document.getElementById("step-indicator");
+            var fill = document.getElementById("progress-fill");
+            var btnPrev = document.getElementById("btn-prev");
+            var btnNext = document.getElementById("btn-next");
+            var btnFinish = document.getElementById("btn-finish");
+            var form = document.getElementById("form-setup");
 
-            document.getElementById('form-setup').addEventListener('submit', async function (e) {
-                e.preventDefault();
-                var user = (window.KoraApi && KoraApi.getUser()) || {};
-                var userId = user.user_id || user.id || null;
-                var payload = {
-                    user_id: userId,
-                    age: parseInt(document.getElementById('setup-age').value, 10),
-                    sex: document.getElementById('setup-sex').value,
-                    weight: document.getElementById('setup-weight').value,
-                    height: document.getElementById('setup-height').value,
-                    activity_level: document.getElementById('setup-activity').value,
-                    nutrition_goal: document.getElementById('setup-goal').value
-                };
-                try {
-                    if (window.KoraApi && userId) {
-                        await KoraApi.createNutritionalProfile(payload);
+            function showStep(n) {
+                steps.forEach(function (s, i) {
+                    if (s) s.style.display = i + 1 === n ? "block" : "none";
+                });
+                if (indicator) indicator.textContent = "Paso " + n + " de " + total;
+                if (fill) fill.style.width = (n / total * 100) + "%";
+                if (btnPrev) btnPrev.style.display = n > 1 ? "inline-block" : "none";
+                if (btnNext) btnNext.style.display = n < total ? "inline-block" : "none";
+                if (btnFinish) btnFinish.style.display = n === total ? "inline-block" : "none";
+            }
+
+            if (btnNext) {
+                btnNext.addEventListener("click", function () {
+                    // Validate current step fields before advancing
+                    var stepEl = document.getElementById("step-" + current);
+                    if (stepEl) {
+                        var inputs = stepEl.querySelectorAll("input, select");
+                        for (var i = 0; i < inputs.length; i++) {
+                            if (!inputs[i].checkValidity()) {
+                                inputs[i].reportValidity();
+                                return;
+                            }
+                        }
                     }
-                    window.location.href = 'app/main_panel.html';
-                } catch (err) {
-                    alert(err.message || 'No se pudo guardar el perfil.');
-                }
-            });
+                    if (current < total) {
+                        current++;
+                        showStep(current);
+                    }
+                });
+            }
+            if (btnPrev) {
+                btnPrev.addEventListener("click", function () {
+                    if (current > 1) {
+                        current--;
+                        showStep(current);
+                    }
+                });
+            }
+
+            if (form) {
+                form.addEventListener("submit", async function (e) {
+                    e.preventDefault();
+                    if (!window.KoraApi) {
+                        alert("KoraApi no está cargado.");
+                        return;
+                    }
+
+                    var user = KoraApi.getUser() || {};
+                    var userId = user.user_id || user.id || null;
+                    if (!userId) {
+                        alert("No hay sesión de usuario. Vuelve a iniciar sesión.");
+                        window.location.href = "login.html";
+                        return;
+                    }
+
+                    // Backend expects height in meters (0.30–2.50). UI collects cm.
+                    var heightCm = parseFloat(document.getElementById("setup-height").value);
+                    var heightM = heightCm > 3 ? heightCm / 100 : heightCm;
+
+                    // Only fields accepted by NutritionalProfileSerializer
+                    var payload = {
+                        user_id: userId,
+                        sex: document.getElementById("setup-sex").value,
+                        weight: document.getElementById("setup-weight").value,
+                        height: String(heightM),
+                        activity_level: document.getElementById("setup-activity").value
+                    };
+
+                    // Optional local context for the AI chat (not sent to profile API)
+                    var age = document.getElementById("setup-age")
+                        ? parseInt(document.getElementById("setup-age").value, 10)
+                        : null;
+                    var goal = document.getElementById("setup-goal")
+                        ? document.getElementById("setup-goal").value
+                        : null;
+
+                    if (btnFinish) {
+                        btnFinish.disabled = true;
+                        btnFinish.textContent = "Guardando…";
+                    }
+
+                    try {
+                        var created = await KoraApi.createNutritionalProfile(payload);
+
+                        // Cache profile for LLM context and later screens
+                        var cached = Object.assign({}, payload, {
+                            id: created && (created.id || (created.data && created.data.id)),
+                            age: age,
+                            goal: goal,
+                            nutrition_goal: goal,
+                            height_cm: heightCm,
+                            weight_kg: payload.weight
+                        });
+                        try {
+                            sessionStorage.setItem(
+                                "kora_nutritional_profile",
+                                JSON.stringify(cached)
+                            );
+                        } catch (err) {}
+
+                        window.location.href = "app/main_panel.html";
+                    } catch (err) {
+                        alert(err.message || "No se pudo guardar el perfil.");
+                        if (btnFinish) {
+                            btnFinish.disabled = false;
+                            btnFinish.textContent = "Finalizar y guardar";
+                        }
+                    }
+                });
+            }
 
             showStep(1);
         })();
     </script>
-
-    <script src="js/kora-config.js"></script>
-    <script src="js/kora-api.js"></script>
-    <script src="js/kora-auth.js"></script>
 
 </body>
 </html>

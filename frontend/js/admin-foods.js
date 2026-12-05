@@ -285,7 +285,7 @@
         }
     });
 
-    // This model does not currently support active/inactive status.
+    
     const statusFilter = document.getElementById("food-filter-status");
 
     if (statusFilter) {
