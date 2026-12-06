@@ -19,6 +19,14 @@ from messaging.contracts import build_ai_processing_request
 from messaging.publisher import publish_event
 from clients.redis_client import redis_client
 
+from activity.event_catalog import (
+    FOOD_RECOGNITION_REQUESTED,
+    FOOD_RECOGNITION_CONFIRMED,
+    FOOD_RECOGNITION_REJECTED,
+    LLM_RECOMMENDATION_REQUESTED,
+)
+from activity.event_service import record_activity_event
+
 
 logger = logging.getLogger(__name__)
 
@@ -139,6 +147,17 @@ class FoodRecognitionView(APIView):
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
 
+        # Record successful food recognition request publication.
+        record_activity_event(
+            event=FOOD_RECOGNITION_REQUESTED,
+            actor_id=request.user.user_id,
+            data={
+                "user_id": request.user.user_id,
+                "request_id": event["data"]["request_id"],
+            },
+            after_commit=False,
+        )
+
         return Response(
             {
                 "request_id": event["data"]["request_id"],
@@ -247,8 +266,48 @@ class FoodRecognitionConfirmView(APIView):
     def post(self, request, request_id):
         key = f"ai:status:{request_id}"
 
+        with redis_client.pipeline() as pipeline:
+            try:
+                pipeline.watch(key)
+
+                return self._process_confirmation(
+                    request,
+                    request_id,
+                    key,
+                    pipeline,
+                )
+
+            except redis.WatchError:
+                return Response(
+                    {
+                        "success": False,
+                        "code": "concurrent_status_update",
+                        "message": (
+                            "The recognition status was modified "
+                            "by another request."
+                        ),
+                    },
+                    status=status.HTTP_409_CONFLICT,
+                )
+            
+            except redis.RedisError:
+                logger.exception(
+                    "Unable to monitor recognition status."
+                )
+
+                return Response(
+                    {
+                        "success": False,
+                        "code": "status_unavailable",
+                        "message": "Unable to retrieve request status."
+                    },
+                    status=status.HTTP_503_SERVICE_UNAVAILABLE,
+                )
+
+    def _process_confirmation(self, request, request_id, key, pipeline):
+
         try:
-            raw = redis_client.get(key)
+            raw = pipeline.get(key)
         except redis.RedisError:
             return Response(
                 {
@@ -449,13 +508,28 @@ class FoodRecognitionConfirmView(APIView):
         data["result"] = result
 
         try:
-            redis_client.setex(
+            # Start the Redis transaction after validating the state.
+            pipeline.multi()
+
+            pipeline.setex(
                 key,
                 86400,
                 json.dumps(data, ensure_ascii=False),
             )
+
+            results = pipeline.execute()
+
+            if results != [True]:
+                raise redis.RedisError(
+                    "Recognition status update was not confirmed."
+                )
+
+        except redis.WatchError:
+            raise
+
         except redis.RedisError:
             logger.exception("Unable to update confirmation status.")
+
             return Response(
                 {
                     "success": False,
@@ -464,6 +538,24 @@ class FoodRecognitionConfirmView(APIView):
                 },
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
+
+        # Determine the activity event from the persisted action.
+        activity_event = (
+            FOOD_RECOGNITION_CONFIRMED
+            if action == "confirm"
+            else FOOD_RECOGNITION_REJECTED
+        )
+
+        # Record the successfully persisted recognition decision.
+        record_activity_event(
+            event=activity_event,
+            actor_id=request.user.user_id,
+            data={
+                "user_id": request.user.user_id,
+                "request_id": request_id,
+            },
+            after_commit=False,
+        )
 
         return Response(
             {
@@ -591,6 +683,17 @@ class LLMRecommendationAsyncView(APIView):
                 },
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
+
+        # Record successful LLM recommendation request publication.
+        record_activity_event(
+            event=LLM_RECOMMENDATION_REQUESTED,
+            actor_id=request.user.user_id,
+            data={
+                "user_id": request.user.user_id,
+                "request_id": event["data"]["request_id"],
+            },
+            after_commit=False,
+        )
 
         return Response(
             {
