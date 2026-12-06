@@ -76,22 +76,21 @@ class NutritionalProfileView(APIView):
     }
 
     def get(self, request):
-        user_id = request.query_params.get("user_id")
-
-        if not user_id:
-            raise ValidationError({
-                "user_id": "The user_id query parameter is required."
-            })
+        user_id = request.user.user_id
 
         try:
-            user_uuid = UUID(user_id)
-        except (ValueError, TypeError):
-            raise ValidationError({
-                "user_id": "The user_id must be a valid UUID.",
-            })
+            profile = NutritionalProfile.objects.prefetch_related(
+                "medical_conditions",
+                "dietary_preferences",
+                "restrictions__restriction"
+            ).get(user_id=user_id)
+        except NutritionalProfile.DoesNotExist:
+            return Response(
+                {"detail": "Nutritional profile not found."},
+                status=404
+            )
 
-        profiles = NutritionalProfile.objects.filter(user_id=user_uuid)
-        serializer = NutritionalProfileSerializer(profiles, many=True)
+        serializer = NutritionalProfileSerializer(profile)
 
         return Response(
             serializer.data,
@@ -99,26 +98,19 @@ class NutritionalProfileView(APIView):
         )
 
     def post(self, request):
-        user_id = request.data.get("user_id")
-
-        if not user_id:
+        if "user_id" in request.data:
             raise ValidationError({
-                "user_id": "The user_id field is required.",
+                "user_id": "The user_id field is assigned automatically."
             })
 
-        try:
-            user_uuid = UUID(str(user_id))
-        except (ValueError, TypeError, AttributeError):
-            raise ValidationError({
-                "user_id": "The user_id field must be a valid UUID.",
-            })
-
+        user_id = request.user.user_id
         authorization = request.headers.get("Authorization")
-        exists = user_exists(user_uuid, authorization)
+
+        exists = user_exists(user_id, authorization)
 
         if exists is False:
             raise ValidationError({
-                "user_id": "The specified user does not exist.",
+                "user_id": "The authenticated user does not exist."
             })
 
         if exists is None:
@@ -127,10 +119,15 @@ class NutritionalProfileView(APIView):
                 status=503
             )
 
-        serializer = NutritionalProfileSerializer(data=request.data)
+        if NutritionalProfile.objects.filter(user_id=user_id).exists():
+            return Response(
+                {"detail": "The authenticated user already has a nutritional profile."},
+                status=409
+            )
 
+        serializer = NutritionalProfileSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        serializer.save(user_id=user_uuid)
+        serializer.save(user_id=user_id)
 
         return Response(
             serializer.data,
@@ -139,32 +136,16 @@ class NutritionalProfileView(APIView):
 
 
 class NutritionalProfileDetailView(APIView):
-    """
-    Manage an existing nutritional profile while enforcing
-    permission and resource ownership rules.
-    """
-
-    # Require authentication and validate the permission associated
-    # with the requested operation.
     permission_classes = [
         IsAuthenticated,
         HasOwnedBusinessPermission
     ]
 
-    # Updating a nutritional profile is allowed only through the
-    # self-scoped update permission.
     required_permissions = {
         "PATCH": "nutritional_profiles.update_self",
     }
 
     def patch(self, request, profile_id):
-        """
-        Partially update an existing nutritional profile only when
-        the authenticated identity owns the stored resource.
-        """
-
-        # Retrieve the profile using its own resource identifier.
-        # Ownership is not determined from data supplied by the client.
         try:
             profile = NutritionalProfile.objects.get(id=profile_id)
         except NutritionalProfile.DoesNotExist:
@@ -173,46 +154,28 @@ class NutritionalProfileDetailView(APIView):
                 status=404
             )
 
-        # Execute the object-level permission check.
-        # HasOwnedBusinessPermission compares profile.user_id stored
-        # in PostgreSQL against the trusted user_id from the JWT.
-        self.check_object_permissions(
-            request,
-            profile
-        )
+        self.check_object_permissions(request, profile)
 
-        # The owner of the resource must remain immutable.
-        # A client must not be able to transfer a nutritional profile
-        # to another user by changing user_id through PATCH.
         if "user_id" in request.data:
             return Response(
                 {
-                    "detail": (
-                        "The user_id field cannot be modified."
-                    )
+                    "detail": "The user_id field cannot be modified."
                 },
                 status=400
             )
 
-        # Perform a partial update after authentication,
-        # permission validation and ownership validation succeed.
         serializer = NutritionalProfileSerializer(
             profile,
             data=request.data,
             partial=True
         )
 
-        if serializer.is_valid():
-            serializer.save()
-
-            return Response(
-                serializer.data,
-                status=200
-            )
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
 
         return Response(
-            serializer.errors,
-            status=400
+            serializer.data,
+            status=200
         )
 
 

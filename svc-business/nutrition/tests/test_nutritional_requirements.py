@@ -4,6 +4,7 @@ from decimal import Decimal
 import uuid
 from unittest.mock import patch
 
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
@@ -66,22 +67,16 @@ class NutritionalRequirementsTests(APITestCase):
     def test_calculate_male_energy_requirements(self):
         response = self.get_requirements()
 
-        self.assertEqual(
-            response.status_code,
-            status.HTTP_200_OK,
-        )
-
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data["sex"], "MALE")
         self.assertEqual(
             response.data["energy_requirements"]["formula"],
             "Mifflin-St Jeor",
         )
-
         self.assertEqual(
             response.data["energy_requirements"]["ree_kcal_per_day"],
             "1648.75",
         )
-
         self.assertIn(
             "tdee_kcal_per_day",
             response.data["energy_requirements"],
@@ -93,11 +88,7 @@ class NutritionalRequirementsTests(APITestCase):
 
         response = self.get_requirements()
 
-        self.assertEqual(
-            response.status_code,
-            status.HTTP_200_OK,
-        )
-
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data["sex"], "FEMALE")
         self.assertEqual(
             response.data["energy_requirements"]["ree_kcal_per_day"],
@@ -120,11 +111,7 @@ class NutritionalRequirementsTests(APITestCase):
 
                 response = self.get_requirements()
 
-                self.assertEqual(
-                    response.status_code,
-                    status.HTTP_200_OK,
-                )
-
+                self.assertEqual(response.status_code, status.HTTP_200_OK)
                 self.assertEqual(
                     response.data["activity_factor"],
                     expected_factor,
@@ -137,7 +124,6 @@ class NutritionalRequirementsTests(APITestCase):
             response.status_code,
             status.HTTP_400_BAD_REQUEST,
         )
-
         self.assertEqual(
             response.data["missing_fields"],
             ["date_of_birth"],
@@ -237,14 +223,16 @@ class NutritionalRequirementsTests(APITestCase):
             status.HTTP_404_NOT_FOUND,
         )
 
-    def test_user_with_multiple_profiles(self):
-        self.create_profile(self.user_id)
+    def test_database_rejects_multiple_profiles_for_same_user(self):
+        """The database must enforce one nutritional profile per user."""
 
-        response = self.get_requirements()
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                self.create_profile(self.user_id)
 
         self.assertEqual(
-            response.status_code,
-            status.HTTP_409_CONFLICT,
+            NutritionalProfile.objects.filter(user_id=self.user_id).count(),
+            1,
         )
 
     def test_other_user_profile_is_not_used(self):
