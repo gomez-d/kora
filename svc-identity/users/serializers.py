@@ -8,6 +8,7 @@ from clients.unstructured_data_client import send_identity_event
 from django.contrib.auth.password_validation import validate_password
 from django.utils import timezone
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import transaction
 
 from users.models import User
 
@@ -145,10 +146,13 @@ class UserRegistrationSerializer(StrictFieldsMixin, serializers.ModelSerializer)
 
         return value.strip().lower()
 
+    @transaction.atomic
     def create(self, validated_data):
         """
-        Create the user and notify the unstructured data service
-        about the registration event.
+        Create the user and assign the default role atomically.
+
+        Notify the unstructured data service about the registration
+        only after the database transaction is committed.
         """
 
         # Create the user in the identity database.
@@ -163,14 +167,17 @@ class UserRegistrationSerializer(StrictFieldsMixin, serializers.ModelSerializer)
             role=default_role
         )
 
-        # Send the registration event to the unstructured data service.
-        send_identity_event(
-            user_id=user.id,
-            event='user_registered',
-            level='INFO',
-            metadata={
-                "source": "user_registration",
-            },
+        # Preserve the existing Identity audit mechanism.
+        transaction.on_commit(
+            lambda user_id=user.id: send_identity_event(
+                user_id=user_id,
+                event="user_registered",
+                level="INFO",
+                metadata={
+                    "source": "user_registration",
+                },
+            ),
+            robust=True,
         )
 
         return user

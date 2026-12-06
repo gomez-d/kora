@@ -8,11 +8,23 @@ processing preserve the existing request lifecycle.
 import logging
 from datetime import datetime, timezone
 from uuid import UUID, uuid4
+from time import monotonic
+from typing import Any
 
 from app.clients.vision_client import VisionClient
 from app.clients.unstructured_data_client import UnstructuredDataClient
 from app.services.llm_service import LLMService
 
+from app.activity.event_catalog import (
+    FOOD_RECOGNITION_STARTED,
+    FOOD_RECOGNITION_COMPLETED,
+    FOOD_RECOGNITION_FAILED,
+    LLM_RECOMMENDATION_STARTED,
+    LLM_RECOMMENDATION_COMPLETED,
+    LLM_RECOMMENDATION_FAILED,
+)
+
+from app.activity.event_service import record_activity_event
 
 logger = logging.getLogger(__name__)
 
@@ -116,6 +128,68 @@ class AIService:
         except (ValueError, TypeError, AttributeError):
             return False
 
+    def _record_processing_activity(
+        self,
+        event: str,
+        request_id: str,
+        user_id: str | None = None,
+        processing_mode: str = "sync",
+        error_code: str | None = None,
+        started_at: float | None = None,
+    ) -> None:
+        """
+        Record an AI processing lifecycle event.
+
+        Activity recording remains independent from AI execution
+        and result persistence.
+        """
+
+        try:
+            data = {
+                "request_id": request_id,
+                "processing_mode": processing_mode,
+            }
+
+            normalized_user_id = None
+
+            # Include only valid related user identifiers.
+            if self.is_valid_user_id(user_id):
+                normalized_user_id = str(UUID(str(user_id)))
+                data["user_id"] = normalized_user_id
+
+            # Attribute synchronous processing to the authenticated
+            # user and asynchronous processing to the system.
+            actor_id = (
+                normalized_user_id
+                if processing_mode == "sync"
+                else None
+            )
+
+            # Include a controlled error code when applicable.
+            if error_code is not None:
+                data["error_code"] = error_code
+
+            metadata = {}
+
+            # Calculate elapsed processing time in milliseconds.
+            if started_at is not None:
+                metadata["duration_ms"] = max(
+                    0,
+                    int((monotonic() - started_at) * 1000),
+                )
+
+            record_activity_event(
+                event=event,
+                actor_id=actor_id,
+                data=data,
+                metadata=metadata,
+            )
+
+        except Exception:
+            logger.warning(
+                "Unable to record AI processing activity."
+            )
+
     def build_pending_document(
         self,
         request_id: str,
@@ -157,7 +231,8 @@ class AIService:
     def create_processing_request(
         self,
         user_id: str,
-        document_type: str
+        document_type: str,
+        request_id: str | None = None
     ) -> str | None:
         """Create a pending AI processing request."""
 
@@ -167,12 +242,21 @@ class AIService:
         if document_type not in ("ai_recommendations", "ml_results"):
             return None
 
-        request_id = str(uuid4())
+        # Reuse an existing request identifier when provided.
+        if request_id is None:
+            request_id = str(uuid4())
+
+        else:
+            try:
+                request_id = str(UUID(str(request_id)))
+
+            except (ValueError, TypeError, AttributeError):
+                return None
 
         try:
             document = self.build_pending_document(
                 request_id=request_id,
-                user_id=str(UUID(user_id)),
+                user_id=str(UUID(str(user_id))),
                 document_type=document_type
             )
 
@@ -262,107 +346,153 @@ class AIService:
     def process_llm(
         self,
         prompt: str,
-        user_id: str | None = None
+        user_id: str | None = None,
+        conversation_id: str | None = None,
+        user_context: dict[str, Any] | None = None,
+        history: list[dict[str, str]] | None = None,
+        clear_memory: bool = False,
     ) -> dict:
         """
         Process an LLM request and track its processing lifecycle.
 
-        Persistence failures remain independent from successful
-        model execution.
+        Activity recording and result persistence remain independent
+        from successful conversational processing.
         """
 
-        request_id = None
+        # Generate an identifier independently of result persistence.
+        request_id = str(uuid4())
         processing_started = False
+        started_at = monotonic()
 
+        self._record_processing_activity(
+            event=LLM_RECOMMENDATION_STARTED,
+            request_id=request_id,
+            user_id=user_id,
+            processing_mode="sync",
+        )
+
+        # Initialize the HU-046 persistence lifecycle.
         if self.is_valid_user_id(user_id):
-            request_id = self.create_processing_request(
+            persisted_request_id = self.create_processing_request(
                 user_id=user_id,
-                document_type="ai_recommendations"
+                document_type="ai_recommendations",
+                request_id=request_id,
             )
 
-            if request_id is not None:
+            if persisted_request_id is not None:
                 try:
                     status_result = self.update_processing_status(
                         request_id=request_id,
                         user_id=user_id,
                         document_type="ai_recommendations",
-                        new_status="processing"
+                        new_status="processing",
                     )
 
                     processing_started = status_result.get(
                         "success",
-                        False
+                        False,
                     )
 
                     if not processing_started:
                         logger.warning(
-                            "Failed to start LLM processing: request_id=%s",
-                            request_id
+                            "Failed to start LLM processing: "
+                            "request_id=%s",
+                            request_id,
                         )
 
                 except Exception:
                     logger.exception(
                         "Unexpected error starting LLM processing: "
                         "request_id=%s",
-                        request_id
+                        request_id,
                     )
+
+        error_code = "unexpected_error"
 
         try:
-            # Use the LLM client managed by LLMService.
-            response = self.llm_client.generate_response(prompt)
+            # Delegate conversational processing to LLMService.
+            result = self.llm_service.process(
+                prompt=prompt,
+                user_id=user_id,
+                conversation_id=conversation_id,
+                user_context=user_context,
+                history=history,
+                clear_memory=clear_memory,
+                request_id=request_id,
+                processing_mode="sync",
+            )
 
-            if request_id is not None and processing_started:
-                try:
-                    document = self.build_llm_document(
-                        prompt=prompt,
-                        response=response,
-                        user_id=user_id,
-                        request_id=request_id
-                    )
+            if not isinstance(result, dict):
+                result = {
+                    "success": False,
+                    "type": "llm",
+                    "error": {
+                        "code": "unexpected_error",
+                        "message": "Invalid LLM service response.",
+                    },
+                }
 
-                    status_result = self.update_processing_status(
-                        request_id=request_id,
-                        user_id=user_id,
-                        document_type="ai_recommendations",
-                        new_status="completed",
-                        generated_result=document["recommendation"]
-                    )
+            elif result.get("success") is not True:
+                error = result.get("error")
 
-                    if not status_result.get("success"):
-                        logger.warning(
-                            "Failed to complete LLM processing: "
-                            "request_id=%s",
-                            request_id
-                        )
+                if isinstance(error, dict):
+                    received_error_code = error.get("code")
 
-                except Exception:
-                    logger.exception(
-                        "Unexpected error completing LLM request: "
-                        "request_id=%s",
-                        request_id
-                    )
+                    if received_error_code in (
+                        "missing_prompt",
+                        "llm_service_error",
+                        "llm_error",
+                        "unexpected_error",
+                    ):
+                        error_code = received_error_code
 
-            return {
-                "success": True,
+            elif (
+                not isinstance(result.get("response"), str)
+                or not result["response"].strip()
+            ):
+                result = {
+                    "success": False,
+                    "type": "llm",
+                    "error": {
+                        "code": "unexpected_error",
+                        "message": "Invalid LLM response content.",
+                    },
+                }
+
+        except Exception:
+            logger.exception(
+                "Unexpected error executing LLM service: "
+                "request_id=%s",
+                request_id,
+            )
+
+            error_code = "llm_service_error"
+
+            result = {
+                "success": False,
                 "type": "llm",
-                "response": response
+                "error": {
+                    "code": error_code,
+                    "message": "Unable to process the LLM request.",
+                },
             }
 
-        except Exception as exc:
-            if request_id is not None and processing_started:
+        # Handle unsuccessful conversational processing.
+        if result.get("success") is not True:
+            if processing_started:
                 try:
                     status_result = self.update_processing_status(
                         request_id=request_id,
                         user_id=user_id,
                         document_type="ai_recommendations",
-                        new_status="failed"
+                        new_status="failed",
                     )
 
                     if not status_result.get("success"):
                         logger.warning(
                             "Failed to record LLM processing error: "
                             "request_id=%s",
-                            request_id
+                            request_id,
                         )
 
                 except Exception:
@@ -370,11 +500,58 @@ class AIService:
                         "Unexpected error updating failed LLM request"
                     )
 
-            return {
-                "success": False,
-                "type": "llm",
-                "error": str(exc)
-            }
+            self._record_processing_activity(
+                event=LLM_RECOMMENDATION_FAILED,
+                request_id=request_id,
+                user_id=user_id,
+                processing_mode="sync",
+                error_code=error_code,
+                started_at=started_at,
+            )
+
+            return result
+
+        # Persist the successful conversational response.
+        if processing_started:
+            try:
+                document = self.build_llm_document(
+                    prompt=prompt,
+                    response=result["response"],
+                    user_id=user_id,
+                    request_id=request_id,
+                )
+
+                status_result = self.update_processing_status(
+                    request_id=request_id,
+                    user_id=user_id,
+                    document_type="ai_recommendations",
+                    new_status="completed",
+                    generated_result=document["recommendation"],
+                )
+
+                if not status_result.get("success"):
+                    logger.warning(
+                        "Failed to complete LLM processing: "
+                        "request_id=%s",
+                        request_id,
+                    )
+
+            except Exception:
+                logger.exception(
+                    "Unexpected error completing LLM request: "
+                    "request_id=%s",
+                    request_id,
+                )
+
+        self._record_processing_activity(
+            event=LLM_RECOMMENDATION_COMPLETED,
+            request_id=request_id,
+            user_id=user_id,
+            processing_mode="sync",
+            started_at=started_at,
+        )
+
+        return result
 
     @staticmethod
     def _validate_detections(detections: list) -> list:
@@ -435,7 +612,9 @@ class AIService:
     def process_vision(
         self,
         image,
-        user_id: str | None = None
+        user_id: str | None = None,
+        *,
+        track_activity: bool = True,
     ) -> dict:
         """
         Process an image and track its processing lifecycle.
@@ -444,16 +623,27 @@ class AIService:
         existing public vision response.
         """
 
-        request_id = None
+        # Generate an identifier independently of result persistence.
+        request_id = str(uuid4())
         processing_started = False
+        started_at = monotonic()
 
-        if self.is_valid_user_id(user_id):
-            request_id = self.create_processing_request(
+        if track_activity:
+            self._record_processing_activity(
+                event=FOOD_RECOGNITION_STARTED,
+                request_id=request_id,
                 user_id=user_id,
-                document_type="ml_results"
+                processing_mode="sync",
             )
 
-            if request_id is not None:
+        if self.is_valid_user_id(user_id):
+            persisted_request_id = self.create_processing_request(
+                user_id=user_id,
+                document_type="ml_results",
+                request_id=request_id,
+            )
+
+            if persisted_request_id is not None:
                 try:
                     status_result = self.update_processing_status(
                         request_id=request_id,
@@ -485,7 +675,7 @@ class AIService:
             result = self.vision_client.analyze(image)
 
         except Exception as exc:
-            if request_id is not None and processing_started:
+            if processing_started:
                 try:
                     self.update_processing_status(
                         request_id=request_id,
@@ -493,10 +683,21 @@ class AIService:
                         document_type="ml_results",
                         new_status="failed"
                     )
+
                 except Exception:
                     logger.exception(
                         "Unexpected error recording failed vision request"
                     )
+
+            if track_activity:
+                self._record_processing_activity(
+                    event=FOOD_RECOGNITION_FAILED,
+                    request_id=request_id,
+                    user_id=user_id,
+                    processing_mode="sync",
+                    error_code="model_error",
+                    started_at=started_at,
+                )
 
             return {
                 "success": False,
@@ -507,7 +708,11 @@ class AIService:
                 }
             }
 
+        error_code = "model_error"
+
         if not isinstance(result, dict):
+            error_code = "unexpected_error"
+
             result = {
                 "success": False,
                 "type": "food_recognition",
@@ -518,7 +723,7 @@ class AIService:
             }
 
         if not result.get("success"):
-            if request_id is not None and processing_started:
+            if processing_started:
                 try:
                     status_result = self.update_processing_status(
                         request_id=request_id,
@@ -539,6 +744,16 @@ class AIService:
                         "Unexpected error updating failed vision request"
                     )
 
+            if track_activity:
+                self._record_processing_activity(
+                    event=FOOD_RECOGNITION_FAILED,
+                    request_id=request_id,
+                    user_id=user_id,
+                    processing_mode="sync",
+                    error_code=error_code,
+                    started_at=started_at,
+                )
+
             return result
 
         try:
@@ -547,7 +762,7 @@ class AIService:
             )
 
         except (ValueError, TypeError) as exc:
-            if request_id is not None and processing_started:
+            if processing_started:
                 try:
                     self.update_processing_status(
                         request_id=request_id,
@@ -555,11 +770,22 @@ class AIService:
                         document_type="ml_results",
                         new_status="failed"
                     )
+
                 except Exception:
                     logger.exception(
                         "Unexpected error recording invalid vision result"
                     )
-                
+
+            if track_activity:
+                self._record_processing_activity(
+                    event=FOOD_RECOGNITION_FAILED,
+                    request_id=request_id,
+                    user_id=user_id,
+                    processing_mode="sync",
+                    error_code="unexpected_error",
+                    started_at=started_at,
+                )
+
             return {
                 "success": False,
                 "type": "food_recognition",
@@ -568,9 +794,10 @@ class AIService:
                     "message": str(exc)
                 }
             }
+
         result["type"] = "food_recognition"
 
-        if request_id is not None and processing_started:
+        if processing_started:
             try:
                 document = self.build_vision_document(
                     detections=result["detections"],
@@ -599,5 +826,14 @@ class AIService:
                     "request_id=%s",
                     request_id
                 )
+
+        if track_activity:
+            self._record_processing_activity(
+                event=FOOD_RECOGNITION_COMPLETED,
+                request_id=request_id,
+                user_id=user_id,
+                processing_mode="sync",
+                started_at=started_at,
+            )
 
         return result
