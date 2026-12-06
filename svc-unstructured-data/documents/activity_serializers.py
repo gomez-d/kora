@@ -7,6 +7,7 @@ from .activity_schema_validator import (
     validate_activity_event,
 )
 from .activity_semantic_validator import validate_activity_semantics
+from .activity_sensitive_data_validator import validate_sensitive_data
 
 
 MAX_ACTIVITY_EVENT_SIZE = 8 * 1024
@@ -65,6 +66,8 @@ class ActivityEventSerializer(serializers.BaseSerializer):
 
         try:
             validated_document = validate_activity_event(data)
+
+            validate_sensitive_data(validated_document)
 
             return validate_activity_semantics(
                 validated_document
