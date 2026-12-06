@@ -59,6 +59,29 @@ if not UNSTRUCTURED_DATA_SERVICE_TOKEN:
         "UNSTRUCTURED_DATA_SERVICE_TOKEN is not configured."
     )
 
+# Activity history authentication
+ACTIVITY_IDENTITY_TOKEN_FILE = os.getenv(
+    "ACTIVITY_IDENTITY_TOKEN_FILE",
+    "/run/secrets/activity_identity_token"
+)
+
+ACTIVITY_IDENTITY_TOKEN = ""
+
+if os.path.isfile(ACTIVITY_IDENTITY_TOKEN_FILE):
+    try:
+        ACTIVITY_IDENTITY_TOKEN = Path(
+            ACTIVITY_IDENTITY_TOKEN_FILE
+        ).read_text(encoding="utf-8").strip()
+
+    except (OSError, UnicodeError):
+        ACTIVITY_IDENTITY_TOKEN = ""
+
+elif not os.getenv("ACTIVITY_IDENTITY_TOKEN_FILE"):
+    ACTIVITY_IDENTITY_TOKEN = os.getenv(
+        "ACTIVITY_IDENTITY_TOKEN",
+        ""
+    ).strip()
+
 # Application definition
 
 INSTALLED_APPS = [

@@ -23,12 +23,7 @@ body {
     display: block;
     height: 10px;
     width: 100%;
-    background: linear-gradient(
-        to right,
-        var(--color-4),
-        var(--color-3-dark),
-        var(--color-4)
-    );
+    background: var(--color-5);
 }
 
 .kora-header__inner {

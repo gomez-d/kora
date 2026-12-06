@@ -46,6 +46,18 @@ from django.db.models import Sum
 
 from django.utils import timezone
 
+from activity.event_catalog import (
+    NUTRITIONAL_PROFILE_CREATED,
+    NUTRITIONAL_PROFILE_UPDATED,
+    FOOD_CATEGORY_CREATED,
+    FOOD_CREATED,
+    FOOD_UPDATED,
+    FOOD_DELETED,
+    CONSUMPTION_CREATED,
+    CONSUMPTION_UPDATED,
+)
+from activity.event_service import record_activity_event
+
 
 class HealthCheckView(APIView):
     """
@@ -74,6 +86,20 @@ class NutritionalProfileView(APIView):
         "GET": "nutritional_profiles.read_self",
         "POST": "nutritional_profiles.create_self",
     }
+
+    ACTIVITY_TRACKED_FIELDS = (
+        "consumed_at",
+        "notes",
+    )
+
+    ACTIVITY_TRACKED_FIELDS = (
+        "category_id",
+        "name",
+        "description",
+        "serving_size",
+        "serving_unit",
+        "nutrients",
+    )
 
     def get(self, request):
         user_id = request.user.user_id
@@ -127,12 +153,25 @@ class NutritionalProfileView(APIView):
 
         serializer = NutritionalProfileSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        serializer.save(user_id=user_id)
 
-        return Response(
-            serializer.data,
-            status=201
-        )
+        with transaction.atomic():
+            profile = serializer.save(user_id=user_uuid)
+
+            # Record successful nutritional profile creation.
+            record_activity_event(
+                event=NUTRITIONAL_PROFILE_CREATED,
+                actor_id=request.user.user_id,
+                data={
+                    "user_id": profile.user_id,
+                    "profile_id": profile.id,
+                },
+                after_commit=True,
+            )
+
+            return Response(
+                serializer.data,
+                status=201
+            )
 
 
 class NutritionalProfileDetailView(APIView):
@@ -141,21 +180,47 @@ class NutritionalProfileDetailView(APIView):
         HasOwnedBusinessPermission
     ]
 
+    ACTIVITY_TRACKED_FIELDS = (
+        "sex",
+        "weight",
+        "height",
+        "activity_level",
+    )
+
+    # Updating a nutritional profile is allowed only through the
+    # self-scoped update permission.
     required_permissions = {
         "PATCH": "nutritional_profiles.update_self",
     }
 
+    @transaction.atomic
     def patch(self, request, profile_id):
+        """
+        Partially update an existing nutritional profile only when
+        the authenticated identity owns the stored resource.
+        """
+
+        # Retrieve and lock the persisted nutritional profile.
         try:
-            profile = NutritionalProfile.objects.get(id=profile_id)
+            profile = (
+                NutritionalProfile.objects.select_for_update().get(
+                    id=profile_id
+                )
+            )
+
         except NutritionalProfile.DoesNotExist:
             return Response(
                 {"detail": "Nutritional profile not found."},
                 status=404
             )
 
-        self.check_object_permissions(request, profile)
+        # Execute the object-level permission check.
+        self.check_object_permissions(
+            request,
+            profile
+        )
 
+        # The owner of the resource must remain immutable.
         if "user_id" in request.data:
             return Response(
                 {
@@ -195,11 +260,22 @@ class FoodCategoryView(APIView):
         serializer = FoodCategorySerializer(categories, many=True)
         return Response(serializer.data)
 
+    @transaction.atomic
     def post(self, request):
         serializer = FoodCategorySerializer(data=request.data)
 
         if serializer.is_valid():
-            serializer.save()
+            category = serializer.save()
+
+            # Record successful food category creation.
+            record_activity_event(
+                event=FOOD_CATEGORY_CREATED,
+                actor_id=request.user.user_id,
+                data={
+                    "category_id": category.id,
+                },
+                after_commit=True,
+            )
 
             return Response(
                 serializer.data,
@@ -265,13 +341,24 @@ class FoodView(APIView):
         serializer = FoodReadSerializer(page, many=True)
         return paginator.get_paginated_response(serializer.data)
 
+    @transaction.atomic
     def post(self, request):
         serializer = FoodSerializer(
             data=request.data
         )
 
         serializer.is_valid(raise_exception=True)
-        serializer.save()
+        food = serializer.save()
+
+        # Record successful food creation.
+        record_activity_event(
+            event=FOOD_CREATED,
+            actor_id=request.user.user_id,
+            data={
+                "food_id": food.id,
+            },
+            after_commit=True,
+        )
 
         return Response(
             serializer.data,
@@ -297,6 +384,15 @@ class FoodDetailView(APIView):
         "DELETE": "foods.delete",
     }
 
+    ACTIVITY_TRACKED_FIELDS = (
+        "category_id",
+        "name",
+        "description",
+        "serving_size",
+        "serving_unit",
+        "nutrients",
+    )
+
     def get(self, request, food_id):
         try:
             food = Food.objects.select_related(
@@ -310,39 +406,41 @@ class FoodDetailView(APIView):
         serializer = FoodReadSerializer(food)
         return Response(serializer.data)
 
-    def put(self, request, food_id):
+    def _get_food_activity_snapshot(self, food):
+        """
+        Capture the persisted food attributes and nutritional values
+        used to identify effective modifications.
+        """
+
+        snapshot = {
+            field: getattr(food, field)
+            for field in self.ACTIVITY_TRACKED_FIELDS
+            if field != "nutrients"
+        }
+
+        snapshot["nutrients"] = tuple(
+            food.nutrients.order_by("nutrient_type").values_list(
+                "nutrient_type",
+                "amount",
+                "unit",
+            )
+        )
+
+        return snapshot
+
+    @transaction.atomic
+    def _update_food(self, request, food_id, partial=False):
+        """
+        Update a food and record its effective modifications
+        after successful transaction commit.
+        """
+
+        # Retrieve and lock the persisted food.
         try:
-            food = Food.objects.get(id=food_id)
-        except Food.DoesNotExist:
-            return Response(
-                {"detail": "Food not found."},
-                status=404
+            food = Food.objects.select_for_update().get(
+                id=food_id
             )
 
-        serializer = FoodSerializer(
-            food,
-            data=request.data
-        )
-
-        serializer.is_valid(raise_exception=True)
-        serializer.save()
-
-        updated_food = Food.objects.select_related(
-            "category"
-        ).prefetch_related(
-            "nutrients"
-        ).get(id=food_id)
-
-        response_serializer = FoodReadSerializer(updated_food)
-
-        return Response(
-            response_serializer.data,
-            status=200
-        )
-
-    def patch(self, request, food_id):
-        try:
-            food = Food.objects.get(id=food_id)
         except Food.DoesNotExist:
             return Response(
                 {"detail": "Food not found."},
@@ -352,17 +450,46 @@ class FoodDetailView(APIView):
         serializer = FoodSerializer(
             food,
             data=request.data,
-            partial=True
+            partial=partial
         )
 
         serializer.is_valid(raise_exception=True)
+
+        # Capture the original persisted state.
+        original_values = self._get_food_activity_snapshot(food)
+
+        # Persist the food and its associated nutrients.
         serializer.save()
 
+        # Retrieve the updated persisted state.
         updated_food = Food.objects.select_related(
             "category"
         ).prefetch_related(
             "nutrients"
         ).get(id=food_id)
+
+        updated_values = self._get_food_activity_snapshot(
+            updated_food
+        )
+
+        # Identify effective modifications.
+        modified_fields = [
+            field
+            for field in self.ACTIVITY_TRACKED_FIELDS
+            if original_values[field] != updated_values[field]
+        ]
+
+        # Record activity only when effective changes exist.
+        if modified_fields:
+            record_activity_event(
+                event=FOOD_UPDATED,
+                actor_id=request.user.user_id,
+                data={
+                    "food_id": updated_food.id,
+                    "modified_fields": modified_fields,
+                },
+                after_commit=True,
+            )
 
         response_serializer = FoodReadSerializer(updated_food)
 
@@ -371,17 +498,41 @@ class FoodDetailView(APIView):
             status=200
         )
 
+    def put(self, request, food_id):
+        return self._update_food(
+            request,
+            food_id,
+            partial=False
+        )
+
+    def patch(self, request, food_id):
+        return self._update_food(
+            request,
+            food_id,
+            partial=True
+        )
+
+    @transaction.atomic
     def delete(self, request, food_id):
+        # Retrieve and lock the persisted food.
         try:
-            food = Food.objects.get(id=food_id)
+            food = Food.objects.select_for_update().get(
+                id=food_id
+            )
+
         except Food.DoesNotExist:
             return Response(
                 {"detail": "Food not found."},
                 status=404
             )
 
+        # Preserve the identifier before deleting the food.
+        deleted_food_id = food.id
+
         try:
-            food.delete()
+            with transaction.atomic():
+                food.delete()
+
         except IntegrityError:
             return Response(
                 {
@@ -392,6 +543,16 @@ class FoodDetailView(APIView):
                 },
                 status=409
             )
+
+        # Record successful food deletion.
+        record_activity_event(
+            event=FOOD_DELETED,
+            actor_id=request.user.user_id,
+            data={
+                "food_id": deleted_food_id,
+            },
+            after_commit=True,
+        )
 
         return Response(status=204)
 
@@ -521,11 +682,13 @@ class ConsumptionRecordView(APIView):
 
         # HU-045: AI-origin consumption must reference a confirmed recognition.
         recognition_request_id = request.data.get("recognition_request_id")
+
         if recognition_request_id:
             validation_error = self._validate_ai_confirmation(
                 recognition_request_id,
                 request.user.user_id,
             )
+
             if validation_error is not None:
                 return validation_error
 
@@ -538,12 +701,25 @@ class ConsumptionRecordView(APIView):
         serializer = ConsumptionRecordSerializer(data=payload)
 
         serializer.is_valid(raise_exception=True)
-        serializer.save(user_id=user_uuid)
 
-        return Response(
-            serializer.data,
-            status=201
-        )
+        with transaction.atomic():
+            consumption = serializer.save(user_id=user_uuid)
+
+            # Record successful consumption creation.
+            record_activity_event(
+                event=CONSUMPTION_CREATED,
+                actor_id=request.user.user_id,
+                data={
+                    "user_id": consumption.user_id,
+                    "consumption_id": consumption.id,
+                },
+                after_commit=True,
+            )
+
+            return Response(
+                serializer.data,
+                status=201
+            )
 
     def _validate_ai_confirmation(self, request_id, user_id):
         """Ensure the AI recognition was confirmed by the same user (HU-045)."""
@@ -681,19 +857,26 @@ class ConsumptionRecordDetailView(APIView):
         "PATCH": "consumptions.update_self",
     }
 
+    ACTIVITY_TRACKED_FIELDS = (
+        "consumed_at",
+        "notes",
+    )
+
+    @transaction.atomic
     def patch(self, request, consumption_id):
         """
         Partially update an existing consumption record only when
         the authenticated identity owns the stored resource.
         """
 
-        # Retrieve the consumption record using its resource identifier.
-        # Ownership is determined from the persisted resource and not
-        # from a user_id supplied by the client.
+        # Retrieve and lock the persisted consumption record.
         try:
-            consumption = ConsumptionRecord.objects.get(
-                id=consumption_id
+            consumption = (
+                ConsumptionRecord.objects.select_for_update().get(
+                    id=consumption_id
+                )
             )
+
         except ConsumptionRecord.DoesNotExist:
             return Response(
                 {"detail": "Consumption record not found."},
@@ -701,15 +884,12 @@ class ConsumptionRecordDetailView(APIView):
             )
 
         # Execute the object-level permission check.
-        # HasOwnedBusinessPermission compares consumption.user_id
-        # stored in PostgreSQL with the trusted user_id from the JWT.
         self.check_object_permissions(
             request,
             consumption
         )
 
         # Resource ownership must remain immutable.
-        # A client cannot transfer a consumption record to another user.
         if "user_id" in request.data:
             return Response(
                 {
@@ -720,8 +900,6 @@ class ConsumptionRecordDetailView(APIView):
                 status=400
             )
 
-        # Perform a partial update only after authentication,
-        # permission validation and ownership validation succeed.
         serializer = ConsumptionRecordSerializer(
             consumption,
             data=request.data,
@@ -729,7 +907,39 @@ class ConsumptionRecordDetailView(APIView):
         )
 
         if serializer.is_valid():
-            serializer.save()
+            # Capture the original values of tracked fields.
+            original_values = {
+                field: getattr(consumption, field)
+                for field in self.ACTIVITY_TRACKED_FIELDS
+            }
+
+            # Persist the validated consumption information.
+            consumption = serializer.save()
+
+            # Retrieve the effective persisted values.
+            consumption.refresh_from_db(
+                fields=self.ACTIVITY_TRACKED_FIELDS
+            )
+
+            # Identify fields that actually changed.
+            modified_fields = [
+                field
+                for field in self.ACTIVITY_TRACKED_FIELDS
+                if original_values[field] != getattr(consumption, field)
+            ]
+
+            # Record activity only when effective changes exist.
+            if modified_fields:
+                record_activity_event(
+                    event=CONSUMPTION_UPDATED,
+                    actor_id=request.user.user_id,
+                    data={
+                        "user_id": consumption.user_id,
+                        "consumption_id": consumption.id,
+                        "modified_fields": modified_fields,
+                    },
+                    after_commit=True,
+                )
 
             return Response(
                 serializer.data,

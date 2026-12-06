@@ -118,7 +118,7 @@
                     Administra tu información personal y tu perfil nutricional desde un solo lugar.
                 </p>
 
-                <!-- DATOS DE LA CUENTA -->
+                
                 <div class="s-alimento__card settings-section">
 
                     <h2>Datos de la cuenta</h2>
@@ -139,7 +139,7 @@
 
                 </div>
 
-                <!-- PERFIL NUTRICIONAL -->
+                
                 <div class="s-alimento__card settings-section">
 
                     <h2>Perfil nutricional</h2>
@@ -227,24 +227,10 @@
                             </select>
                         </div>
 
-                        <div class="s-alimento__field">
-                            <label for="profile-goal">
-                                Objetivo nutricional
-                            </label>
-
-                            <select
-                                id="profile-goal"
-                                name="nutrition_goal"
-                                class="s-alimento__input s-alimento__select"
-                                required
-                            >
-                                <option value="">Seleccionar…</option>
-                                <option value="WEIGHT_LOSS">Pérdida de peso</option>
-                                <option value="WEIGHT_MAINTENANCE">Mantenimiento de peso</option>
-                                <option value="WEIGHT_GAIN">Aumento de peso</option>
-                                <option value="HEALTHY_EATING">Alimentación saludable</option>
-                            </select>
-                        </div>
+                        <p class="settings-section__description">
+                            La edad se conserva en esta sesión del navegador. El servicio de perfil
+                            actualmente guarda sexo, peso, altura y nivel de actividad.
+                        </p>
 
                         <div class="settings-actions">
 
@@ -261,21 +247,13 @@
                                 Guardar cambios
                             </button>
 
-                            <button
-                                type="button"
-                                id="btn-edit-toggle"
-                                class="s-alimento__btn s-alimento__btn--secondary"
-                            >
-                                Editar perfil
-                            </button>
-
                         </div>
 
                     </form>
 
                 </div>
 
-                <!-- SESIÓN -->
+                
                 <div class="s-alimento__card settings-section">
 
                     <h2>Sesión</h2>
@@ -322,21 +300,26 @@
 
     </footer>
 
+    
     <script src="../js/kora-config.js"></script>
     <script src="../js/kora-api.js"></script>
     <script src="../js/kora-session.js"></script>
+
+    
     <script src="../js/kora-chat-ui.js"></script>
     <script src="../js/kora-llm.js"></script>
-
     <script src="../js/plugins.js"></script>
     <script src="../js/main.js"></script>
+
+    
     <script src="../js/kora-nutrition.js"></script>
 
-
-
-
     <script>
-        KoraSession.requireAuth();
+        document.addEventListener("DOMContentLoaded", function () {
+            if (window.KoraSession && typeof KoraSession.requireAuth === "function") {
+                KoraSession.requireAuth();
+            }
+        });
     </script>
 
 </body>
