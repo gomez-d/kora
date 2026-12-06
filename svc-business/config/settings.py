@@ -56,6 +56,29 @@ if not UNSTRUCTURED_DATA_SERVICE_URL:
     raise ImproperlyConfigured(
         "UNSTRUCTURED_DATA_SERVICE_URL is not configured.")
 
+# Activity history authentication
+ACTIVITY_BUSINESS_TOKEN_FILE = os.getenv(
+    "ACTIVITY_BUSINESS_TOKEN_FILE",
+    "/run/secrets/activity_business_token"
+)
+
+ACTIVITY_BUSINESS_TOKEN = ""
+
+if os.path.isfile(ACTIVITY_BUSINESS_TOKEN_FILE):
+    try:
+        ACTIVITY_BUSINESS_TOKEN = Path(
+            ACTIVITY_BUSINESS_TOKEN_FILE
+        ).read_text(encoding="utf-8").strip()
+
+    except (OSError, UnicodeError):
+        ACTIVITY_BUSINESS_TOKEN = ""
+
+elif not os.getenv("ACTIVITY_BUSINESS_TOKEN_FILE"):
+    ACTIVITY_BUSINESS_TOKEN = os.getenv(
+        "ACTIVITY_BUSINESS_TOKEN",
+        ""
+    ).strip()
+
 REDIS_URL = os.getenv("REDIS_URL")
 if not REDIS_URL:
     raise ImproperlyConfigured("REDIS_URL is not configured.")

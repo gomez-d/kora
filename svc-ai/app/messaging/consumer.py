@@ -5,8 +5,16 @@ import socket
 import threading
 import time
 from datetime import datetime, timezone
+from uuid import UUID
 
 import redis
+
+from app.activity.event_catalog import (
+    AI_PROCESSING_RETRIED,
+    AI_MESSAGE_DEAD_LETTERED,
+)
+
+from app.activity.event_service import record_activity_event
 
 from app.messaging.contracts import (
     AI_REQUESTS_STREAM,
@@ -18,6 +26,11 @@ from app.messaging.handlers import HandlerNotRegisteredError
 
 logger = logging.getLogger(__name__)
 
+DEAD_LETTER_ACTIVITY_ERROR_CODES = frozenset({
+    "invalid_message",
+    "max_attempts_exceeded",
+    "processing_error",
+})
 
 RENEW_PENDING_MESSAGE_SCRIPT = """
 local pending = redis.call(
@@ -194,6 +207,7 @@ class EventConsumer:
                     fields,
                     "Maximum processing attempts exceeded.",
                     attempts,
+                    error_code="max_attempts_exceeded",
                 )
                 continue
 
@@ -221,6 +235,7 @@ class EventConsumer:
                 fields,
                 str(exc),
                 attempts=0,
+                error_code="invalid_message"
             )
             return
 
@@ -241,6 +256,12 @@ class EventConsumer:
         heartbeat_thread.start()
 
         try:
+            # Track the execution without modifying retry policy.
+            self._register_processing_attempt(
+                message_id=message_id,
+                event=event,
+            )
+
             self.handler(event)
 
         except redis.RedisError:
@@ -277,6 +298,7 @@ class EventConsumer:
                     fields,
                     str(exc),
                     attempts,
+                    error_code="max_attempts_exceeded",
                 )
 
             return
@@ -297,6 +319,10 @@ class EventConsumer:
 
         pipeline.delete(
             self._retry_key(message_id)
+        )
+
+        pipeline.delete(
+            self._execution_key(message_id)
         )
 
         pipeline.execute()
@@ -343,7 +369,11 @@ class EventConsumer:
         fields,
         error,
         attempts,
+        *,
+        error_code="processing_error",
     ):
+        """Transfer a message to DLQ and record confirmed activity."""
+
         dead_letter_data = {
             "source_stream": self.stream,
             "source_message_id": message_id,
@@ -372,12 +402,161 @@ class EventConsumer:
             self._retry_key(message_id)
         )
 
-        pipeline.execute()
-
-        logger.error(
-            "Message %s moved to dead-letter stream.",
-            message_id,
+        pipeline.delete(
+            self._execution_key(message_id)
         )
+
+        results = pipeline.execute()
+
+        # Confirm DLQ insertion and acknowledgement of
+        # the original pending message.
+        if (
+            len(results) == 4
+            and results[0]
+            and results[1] == 1
+        ):
+            self._record_dead_letter_activity(
+                message_id=message_id,
+                attempt_count=attempts,
+                error_code=error_code,
+            )
+
+            logger.error(
+                "Message %s moved to dead-letter stream.",
+                message_id,
+            )
+
+        else:
+            logger.warning(
+                "Unable to confirm complete dead-letter "
+                "transfer for message %s.",
+                message_id,
+            )
 
     def _retry_key(self, message_id):
         return f"ai:requests:retries:{message_id}"
+
+    def _execution_key(self, message_id):
+        """Build a key for counting processing executions."""
+
+        return (
+            f"ai:requests:executions:"
+            f"{self.stream}:{self.group}:{message_id}"
+        )
+
+    def _register_processing_attempt(
+        self,
+        message_id,
+        event,
+    ):
+        """Track a processing attempt independently of retry policy."""
+
+        try:
+            execution_key = self._execution_key(message_id)
+
+            attempt_number = self.redis.incr(
+                execution_key
+            )
+
+            if attempt_number >= 2:
+                self._record_retry_activity(
+                    message_id=message_id,
+                    event=event,
+                    attempt_number=attempt_number,
+                )
+
+            return attempt_number
+
+        except Exception:
+            logger.warning(
+                "Unable to track worker processing attempt."
+            )
+
+            return None
+
+    @staticmethod
+    def _normalize_activity_uuid(value):
+        """Normalize an optional UUID for activity recording."""
+
+        if value is None:
+            return None
+
+        try:
+            return str(UUID(str(value)))
+
+        except (ValueError, TypeError, AttributeError):
+            return None
+
+    def _record_retry_activity(
+        self,
+        message_id,
+        event,
+        attempt_number,
+    ):
+        """Record a new processing attempt."""
+
+        try:
+            if attempt_number < 2:
+                return
+
+            data = {
+                "message_id": message_id,
+                "attempt_number": attempt_number,
+            }
+
+            metadata = {}
+
+            event_data = event.get("data", {})
+
+            request_id = self._normalize_activity_uuid(
+                event_data.get("request_id")
+            )
+
+            if request_id is not None:
+                data["request_id"] = request_id
+
+            source_event_id = self._normalize_activity_uuid(
+                event.get("event_id")
+            )
+
+            if source_event_id is not None:
+                metadata["source_event_id"] = source_event_id
+
+            record_activity_event(
+                event=AI_PROCESSING_RETRIED,
+                actor_id=None,
+                data=data,
+                metadata=metadata,
+            )
+
+        except Exception:
+            logger.warning(
+                "Unable to record worker retry activity."
+            )
+
+    def _record_dead_letter_activity(
+        self,
+        message_id,
+        attempt_count,
+        error_code,
+    ):
+        """Record a confirmed dead-letter transfer."""
+
+        try:
+            if error_code not in DEAD_LETTER_ACTIVITY_ERROR_CODES:
+                error_code = "processing_error"
+
+            record_activity_event(
+                event=AI_MESSAGE_DEAD_LETTERED,
+                actor_id=None,
+                data={
+                    "message_id": message_id,
+                    "attempt_count": attempt_count,
+                    "error_code": error_code,
+                },
+            )
+
+        except Exception:
+            logger.warning(
+                "Unable to record dead-letter activity."
+            )
