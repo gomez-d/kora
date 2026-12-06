@@ -369,3 +369,41 @@ End-user authorization and user-scoped access are outside the current implementa
 - 8 activity query tests passed.
 - 22 activity endpoint regression tests passed.
 - Real MongoDB retrieval was verified through general, combined-filter, and user-specific queries.
+
+## End-to-End Activity History Validation
+
+The activity history implementation was validated through automated tests and integration checks against the running Docker environment and MongoDB.
+
+### Validation Results
+
+| Validation | Result |
+|---|---|
+| Automated activity history tests | Passed |
+| Activity event reception | Passed |
+| MongoDB persistence | Passed |
+| Activity event retrieval | Passed |
+| UTC timestamp preservation | Passed |
+| Required event context | Passed |
+| Metadata preservation | Passed |
+| Password rejection | Passed |
+| JWT rejection | Passed |
+| API key rejection | Passed |
+| Rejected event persistence prevention | Passed |
+| User and event filtering | Passed |
+| Inclusive timestamp filtering | Passed |
+| Pagination | Passed |
+| Descending chronological ordering | Passed |
+
+### Storage Verification
+
+Direct MongoDB inspection confirmed the correct storage of UUID identifiers, ObjectId values, timestamps, event-specific data, and metadata.
+
+Synthetic sensitive values were rejected with HTTP 400, and the corresponding event identifiers were not found in MongoDB.
+
+Pagination was verified using two consecutive pages containing distinct activity records.
+
+### Conclusion
+
+The activity history mechanism successfully receives, validates, stores, and retrieves activity events while enforcing the established document contract and sensitive data restrictions.
+
+The integration checks used synthetic events and did not require additional implementation changes. Pattern-based secret detection remains subject to the previously documented limitations.
