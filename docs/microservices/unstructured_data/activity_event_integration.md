@@ -304,3 +304,68 @@ Pattern-based detection does not guarantee identification of every possible secr
 The sensitive data validation tests cover prohibited fields, credential patterns, nested information, permitted values, and safe error messages.
 
 Endpoint tests verify that rejected events do not invoke the persistence mechanism.
+
+## Activity History Queries
+
+Activity history records can be retrieved through the existing internal activity endpoint.
+
+### Endpoint
+
+`GET /api/documents/activity-events/`
+
+### Authentication
+
+Query operations require a dedicated Bearer token configured through:
+
+- `ACTIVITY_QUERY_TOKEN`
+- `ACTIVITY_QUERY_TOKEN_FILE`
+
+The Docker secret must be stored at:
+
+`C:/kora-secrets/activity_query_token.txt`
+
+The token must contain 64 lowercase hexadecimal characters and must differ from all producer tokens.
+
+Producer credentials cannot retrieve activity history, and query credentials cannot create activity events.
+
+### Query Parameters
+
+| Parameter | Description | Default |
+|---|---|---|
+| user_id | Actor or related user UUID | None |
+| event | Activity event name | None |
+| service | Source microservice | None |
+| start_date | Inclusive start datetime | None |
+| end_date | Inclusive end datetime | None |
+| limit | Maximum records per page (1-100) | 20 |
+| offset | Pagination offset (0-10000) | 0 |
+
+All filters are optional and can be combined.
+
+Records are sorted by timestamp and MongoDB identifier in descending order.
+
+### Query Examples
+
+- `/api/documents/activity-events/?event=user_registered`
+- `/api/documents/activity-events/?service=svc-identity`
+- `/api/documents/activity-events/?limit=10&offset=0`
+
+### Response
+
+The response includes the number of records returned on the current page, the pagination parameters, and the retrieved activity documents.
+
+Invalid query parameters return HTTP 400 with the `invalid_activity_query` error code.
+
+### Security and Scope
+
+The query endpoint is intended exclusively for authorized internal consumers.
+
+The query token grants access to the complete activity history and must never be exposed to the frontend.
+
+End-user authorization and user-scoped access are outside the current implementation scope.
+
+### Testing
+
+- 8 activity query tests passed.
+- 22 activity endpoint regression tests passed.
+- Real MongoDB retrieval was verified through general, combined-filter, and user-specific queries.
