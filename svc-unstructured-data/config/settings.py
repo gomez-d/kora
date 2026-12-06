@@ -102,6 +102,16 @@ if len(set(ACTIVITY_SERVICE_TOKENS.values())) != len(
         "Activity service authentication tokens must be unique."
     )
 
+ACTIVITY_QUERY_TOKEN = load_activity_token(
+    "ACTIVITY_QUERY_TOKEN",
+    "activity_query_token",
+)
+
+if ACTIVITY_QUERY_TOKEN in ACTIVITY_SERVICE_TOKENS.values():
+    raise ImproperlyConfigured(
+        "The activity query token must differ from producer tokens."
+    )
+
 # Application definition
 
 INSTALLED_APPS = [

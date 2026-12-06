@@ -114,6 +114,7 @@ services:
       - activity_identity_token
       - activity_business_token
       - activity_ai_token
+      - activity_query_token
     depends_on:
       mongo:
         condition: service_healthy
@@ -177,6 +178,8 @@ secrets:
     file: C:/kora-secrets/activity_business_token.txt
   activity_ai_token:
     file: C:/kora-secrets/activity_ai_token.txt 
+  activity_query_token:
+    file: C:/kora-secrets/activity_query_token.txt
 
 # ---------------------------------------------------------------------------
 # Volumes
