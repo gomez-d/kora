@@ -116,7 +116,9 @@
     --color-1                     : #c93f1d;
     --color-2                     : hsla(28, 25%, 76%, 1);
     --color-3                     : hsla(240, 8%, 38%, 1);
-    --color-4                     : #365902;       
+    --color-4                     : #365902;   
+    --color-5                     : #1b381d;      
+    --color-6                     : #aa112e;    
 
   /* theme color variations
    */
@@ -447,7 +449,7 @@ video {
     vertical-align: baseline;
 }
 
-/* HTML5 display-role reset for older browsers */
+
 article,
 aside,
 details,
@@ -1422,7 +1424,7 @@ figure img+figcaption {
 }
 
 figcaption {
-    /* font-style: italic; */
+    
     font-size    : var(--text-sm);
     text-align   : center;
     margin-bottom: 0;
@@ -1842,7 +1844,7 @@ img,
     left: -15px;
 }
 
-/* dots jump */
+
 .dots-jump>div {
     animation      : dots-jump 1.2s infinite ease;
     animation-delay: 0.2s;
@@ -1870,7 +1872,7 @@ img,
     }
 }
 
-/* dots fade */
+
 .dots-fade>div {
     animation      : dots-fade 1.6s infinite ease;
     animation-delay: 0.4s;
@@ -1898,7 +1900,7 @@ img,
     }
 }
 
-/* dots pulse */
+
 .dots-pulse>div {
     animation      : dots-pulse 1.2s infinite ease;
     animation-delay: 0.2s;
@@ -2073,13 +2075,13 @@ label>input[type=radio] {
  * ------------------------------------------------------------------- */
 
 ::-moz-placeholder {
-    /* Mozilla Firefox 19+ */
+    
     color  : var(--color-placeholder);
     opacity: 1;
 }
 
 ::placeholder {
-    /* Most modern browsers support this now. */
+    
     color: var(--color-placeholder);
 }
 
@@ -4569,7 +4571,7 @@ body.menu-is-open {
     gap: 12px;
 }
 
-/* Burbuja */
+
 .kora-ai-button button {
     width: 64px;
     height: 64px;
@@ -4591,7 +4593,7 @@ body.menu-is-open {
         box-shadow 0.3s ease;
 }
 
-/* Ícono */
+
 .kora-ai-button svg {
     width: 30px;
     height: 30px;
@@ -4601,7 +4603,7 @@ body.menu-is-open {
     fill: white;
 }
 
-/* Hover */
+
 .kora-ai-button button:hover {
     transform: scale(1.08);
 
@@ -4609,7 +4611,7 @@ body.menu-is-open {
         0 10px 30px rgba(0, 0, 0, 0.3);
 }
 
-/* Texto */
+
 .kora-ai-label {
     background: #ffffff;
 
@@ -4686,7 +4688,7 @@ body.menu-is-open {
     }
 }
 
-/* Responsive */
+
 @media screen and (max-width: 600px) {
 
     .kora-ai-button {

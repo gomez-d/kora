@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="es" class="no-js">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Kora | Administración — Roles y permisos</title>
+    <script>
+        document.documentElement.classList.remove('no-js');
+        document.documentElement.classList.add('js');
+    </script>
+    <link rel="stylesheet" href="../css/vendor.css">
+    <link rel="stylesheet" href="../css/styles.css">
+    <link rel="stylesheet" href="../css/header-kora.css">
+    <link rel="stylesheet" href="../css/admin.css">
+    <link rel="icon" type="image/png" sizes="32x32" href="../images/k.svg">
+</head>
+<body>
+    <header class="kora-header">
+        <div class="kora-header__inner">
+            <nav class="kora-header__nav kora-header__nav--left">
+                <a href="admin_panel.html">INICIO</a>
+                <a href="admin_foods.html">ALIMENTOS</a>
+            </nav>
+            <div class="kora-header__brand">
+                <a href="admin_panel.html">
+                    <span class="kora-header__brand-text">KORA</span>
+                </a>
+            </div>
+            <nav class="kora-header__nav kora-header__nav--right">
+                <a href="admin_users.html">USUARIOS</a>
+                <a href="admin_audit.html">AUDITORIA</a>
+            </nav>
+        </div>
+    </header>
+
+    <div class="admin-shell">
+        <div class="admin-content">
+            <div class="admin-page-header">
+                <div>
+                    <h1>Roles y permisos (RBAC)</h1>
+                    <p>Consulta roles y permisos definidos en Identity.</p>
+                </div>
+            </div>
+
+            <div class="admin-note">
+                Endpoints: <code>/api/identity/rbac/roles/</code>,
+                <code>/permissions/</code>, <code>/role-permissions/</code>,
+                <code>/user-roles/</code>.
+            </div>
+
+            <p id="admin-roles-message" class="admin-note"></p>
+
+            <div class="admin-card" style="display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;">
+                <div>
+                    <h2>Roles</h2>
+                    <ul id="roles-list"><li>Cargando…</li></ul>
+                </div>
+                <div>
+                    <h2>Permisos del sistema</h2>
+                    <ul id="permissions-list"><li>Cargando…</li></ul>
+                </div>
+            </div>
+
+            <div class="admin-card" id="role-detail-panel" style="margin-top:1rem;">
+                <p>Selecciona un rol para ver sus permisos.</p>
+            </div>
+        </div>
+    </div>
+
+    <div id="kora-alerts" aria-live="polite"></div>
+
+    <script src="../js/kora-config.js"></script>
+    <script src="../js/kora-api.js"></script>
+    <script src="../js/kora-session.js"></script>
+    <script src="../js/kora-alerts.js"></script>
+    <script src="../js/admin-roles.js"></script>
+</body>
+</html>

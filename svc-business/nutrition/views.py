@@ -102,22 +102,21 @@ class NutritionalProfileView(APIView):
     )
 
     def get(self, request):
-        user_id = request.query_params.get("user_id")
-
-        if not user_id:
-            raise ValidationError({
-                "user_id": "The user_id query parameter is required."
-            })
+        user_id = request.user.user_id
 
         try:
-            user_uuid = UUID(user_id)
-        except (ValueError, TypeError):
-            raise ValidationError({
-                "user_id": "The user_id must be a valid UUID.",
-            })
+            profile = NutritionalProfile.objects.prefetch_related(
+                "medical_conditions",
+                "dietary_preferences",
+                "restrictions__restriction"
+            ).get(user_id=user_id)
+        except NutritionalProfile.DoesNotExist:
+            return Response(
+                {"detail": "Nutritional profile not found."},
+                status=404
+            )
 
-        profiles = NutritionalProfile.objects.filter(user_id=user_uuid)
-        serializer = NutritionalProfileSerializer(profiles, many=True)
+        serializer = NutritionalProfileSerializer(profile)
 
         return Response(
             serializer.data,
@@ -125,26 +124,19 @@ class NutritionalProfileView(APIView):
         )
 
     def post(self, request):
-        user_id = request.data.get("user_id")
-
-        if not user_id:
+        if "user_id" in request.data:
             raise ValidationError({
-                "user_id": "The user_id field is required.",
+                "user_id": "The user_id field is assigned automatically."
             })
 
-        try:
-            user_uuid = UUID(str(user_id))
-        except (ValueError, TypeError, AttributeError):
-            raise ValidationError({
-                "user_id": "The user_id field must be a valid UUID.",
-            })
-
+        user_id = request.user.user_id
         authorization = request.headers.get("Authorization")
-        exists = user_exists(user_uuid, authorization)
+
+        exists = user_exists(user_id, authorization)
 
         if exists is False:
             raise ValidationError({
-                "user_id": "The specified user does not exist.",
+                "user_id": "The authenticated user does not exist."
             })
 
         if exists is None:
@@ -153,8 +145,13 @@ class NutritionalProfileView(APIView):
                 status=503
             )
 
-        serializer = NutritionalProfileSerializer(data=request.data)
+        if NutritionalProfile.objects.filter(user_id=user_id).exists():
+            return Response(
+                {"detail": "The authenticated user already has a nutritional profile."},
+                status=409
+            )
 
+        serializer = NutritionalProfileSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
         with transaction.atomic():
@@ -178,13 +175,6 @@ class NutritionalProfileView(APIView):
 
 
 class NutritionalProfileDetailView(APIView):
-    """
-    Manage an existing nutritional profile while enforcing
-    permission and resource ownership rules.
-    """
-
-    # Require authentication and validate the permission associated
-    # with the requested operation.
     permission_classes = [
         IsAuthenticated,
         HasOwnedBusinessPermission
@@ -234,9 +224,7 @@ class NutritionalProfileDetailView(APIView):
         if "user_id" in request.data:
             return Response(
                 {
-                    "detail": (
-                        "The user_id field cannot be modified."
-                    )
+                    "detail": "The user_id field cannot be modified."
                 },
                 status=400
             )
@@ -247,49 +235,12 @@ class NutritionalProfileDetailView(APIView):
             partial=True
         )
 
-        if serializer.is_valid():
-            # Capture the original values of tracked fields.
-            original_values = {
-                field: getattr(profile, field)
-                for field in self.ACTIVITY_TRACKED_FIELDS
-            }
-
-            # Persist the validated nutritional profile information.
-            profile = serializer.save()
-
-            # Retrieve the effective persisted values.
-            profile.refresh_from_db(
-                fields=self.ACTIVITY_TRACKED_FIELDS
-            )
-
-            # Identify fields that actually changed.
-            modified_fields = [
-                field
-                for field in self.ACTIVITY_TRACKED_FIELDS
-                if original_values[field] != getattr(profile, field)
-            ]
-
-            # Record activity only when effective changes exist.
-            if modified_fields:
-                record_activity_event(
-                    event=NUTRITIONAL_PROFILE_UPDATED,
-                    actor_id=request.user.user_id,
-                    data={
-                        "user_id": profile.user_id,
-                        "profile_id": profile.id,
-                        "modified_fields": modified_fields,
-                    },
-                    after_commit=True,
-                )
-
-            return Response(
-                serializer.data,
-                status=200
-            )
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
 
         return Response(
-            serializer.errors,
-            status=400
+            serializer.data,
+            status=200
         )
 
 

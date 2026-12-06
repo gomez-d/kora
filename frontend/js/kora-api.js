@@ -342,13 +342,33 @@
     return path + (path.indexOf("?") >= 0 ? "&" : "?") + q.join("&");
   }
 
-  /** Normalize list responses (array or paginated { results }). */
+  /** Normalize list responses (array, paginated { results }, or { success, data }). */
   function asList(data) {
     if (!data) return [];
     if (Array.isArray(data)) return data;
     if (Array.isArray(data.results)) return data.results;
     if (Array.isArray(data.data)) return data.data;
+    if (data.data && Array.isArray(data.data.results)) return data.data.results;
     return [];
+  }
+
+  /**
+   * Return pagination-aware list payload.
+   * Keeps count, next, previous when present.
+   */
+  function asPage(data) {
+    if (!data) {
+      return { results: [], count: 0, next: null, previous: null };
+    }
+    if (Array.isArray(data)) {
+      return { results: data, count: data.length, next: null, previous: null };
+    }
+    return {
+      results: Array.isArray(data.results) ? data.results : (Array.isArray(data.data) ? data.data : []),
+      count: typeof data.count === "number" ? data.count : (Array.isArray(data.results) ? data.results.length : 0),
+      next: data.next || null,
+      previous: data.previous || null
+    };
   }
 
   async function listFoods(params) {
@@ -446,16 +466,42 @@
     var form = new FormData();
     form.append("image", file);
 
-    
+    // Use common auth + automatic refresh path
+    await ensureAccessToken();
     var headers = {};
     var token = getToken();
     if (token) headers["Authorization"] = "Bearer " + token;
 
-    var response = await fetch(url(cfg().endpoints.foodRecognition), {
-      method: "POST",
-      headers: headers,
-      body: form
-    });
+    var response;
+    try {
+      response = await fetch(url(cfg().endpoints.foodRecognition), {
+        method: "POST",
+        headers: headers,
+        body: form
+      });
+    } catch (error) {
+      var connectionError = new Error(
+        "No se pudo conectar con el servicio. Verifica tu conexión e inténtalo nuevamente."
+      );
+      connectionError.code = "connection_error";
+      throw connectionError;
+    }
+
+    // Retry once on 401 with refreshed token
+    if (response.status === 401 && getRefreshToken()) {
+      try {
+        var newToken = await refreshSession();
+        headers["Authorization"] = "Bearer " + newToken;
+        response = await fetch(url(cfg().endpoints.foodRecognition), {
+          method: "POST",
+          headers: headers,
+          body: form
+        });
+      } catch (error) {
+        clearSession();
+        throw error;
+      }
+    }
 
     var text = await response.text();
     var data = null;
@@ -513,10 +559,123 @@
     });
   }
 
+
+  // ---------- User management ----------
+  async function updateUser(userId, payload) {
+    if (!userId) {
+      var current = getUser();
+      userId = current && (current.user_id || current.id);
+    }
+    if (!userId) {
+      return Promise.reject({ status: 400, message: "No user id available" });
+    }
+    var path = cfg().endpoints.userUpdate + encodeURIComponent(userId) + "/update/";
+    return request(path, { method: "PATCH", json: payload });
+  }
+
+  async function listUsers(params) {
+    return request(withQuery(cfg().endpoints.users, params || {}), {
+      method: "GET"
+    });
+  }
+
+  // ---------- Foods CRUD ----------
+  async function getFood(foodId) {
+    var path = cfg().endpoints.foods + encodeURIComponent(foodId) + "/";
+    return request(path, { method: "GET" });
+  }
+
+  async function updateFood(foodId, payload) {
+    var path = cfg().endpoints.foods + encodeURIComponent(foodId) + "/";
+    return request(path, { method: "PATCH", json: payload });
+  }
+
+  async function deleteFood(foodId) {
+    var path = cfg().endpoints.foods + encodeURIComponent(foodId) + "/";
+    return request(path, { method: "DELETE" });
+  }
+
+  // ---------- Consumptions ----------
+  async function updateConsumption(consumptionId, payload) {
+    var path = cfg().endpoints.consumptions + encodeURIComponent(consumptionId) + "/";
+    return request(path, { method: "PATCH", json: payload });
+  }
+
+  // ---------- Nutritional requirements & goals ----------
+  async function getNutritionalRequirements(params) {
+    return request(withQuery(cfg().endpoints.nutritionalRequirements, params || {}), {
+      method: "GET"
+    });
+  }
+
+  async function proposeNutritionalGoal(payload) {
+    return request(cfg().endpoints.nutritionalGoalProposal, {
+      method: "POST",
+      json: payload || {}
+    });
+  }
+
+  async function createNutritionalGoal(payload) {
+    return request(cfg().endpoints.nutritionalGoals, {
+      method: "POST",
+      json: payload || {}
+    });
+  }
+
+  async function listNutritionalGoals(params) {
+    return request(withQuery(cfg().endpoints.nutritionalGoals, params || {}), {
+      method: "GET"
+    });
+  }
+
+  // ---------- RBAC ----------
+  async function listRoles(params) {
+    return request(withQuery(cfg().endpoints.roles, params || {}), {
+      method: "GET"
+    });
+  }
+
+  async function listPermissions(params) {
+    return request(withQuery(cfg().endpoints.permissions, params || {}), {
+      method: "GET"
+    });
+  }
+
+  async function listUserRoles(params) {
+    return request(withQuery(cfg().endpoints.userRoles, params || {}), {
+      method: "GET"
+    });
+  }
+
+  async function assignUserRole(payload) {
+    return request(cfg().endpoints.userRoles, {
+      method: "POST",
+      json: payload
+    });
+  }
+
+  async function removeUserRole(assignmentId) {
+    var path = cfg().endpoints.userRoles + encodeURIComponent(assignmentId) + "/";
+    return request(path, { method: "DELETE" });
+  }
+
+  async function listRolePermissions(params) {
+    return request(withQuery(cfg().endpoints.rolePermissions, params || {}), {
+      method: "GET"
+    });
+  }
+
+  // ---------- AI results ----------
+  async function getAiResult(resultId) {
+    var path = cfg().endpoints.aiResults + encodeURIComponent(resultId);
+    return request(path, { method: "GET" });
+  }
+
   global.KoraApi = {
     url: url,
     request: request,
     asList: asList,
+    asPage: asPage,
     getToken: getToken,
     getRefreshToken: getRefreshToken,
     getUser: getUser,
@@ -527,12 +686,17 @@
     requestPasswordReset: requestPasswordReset,
     confirmPasswordReset: confirmPasswordReset,
     getUserDetail: getUserDetail,
+    updateUser: updateUser,
+    listUsers: listUsers,
     refreshAccessToken: refreshAccessToken,
     refreshSession: refreshSession,
     ensureAccessToken: ensureAccessToken,
     logout: logout,
     listFoods: listFoods,
     createFood: createFood,
+    getFood: getFood,
+    updateFood: updateFood,
+    deleteFood: deleteFood,
     findFoodByName: findFoodByName,
     listFoodCategories: listFoodCategories,
     createFoodCategory: createFoodCategory,
@@ -541,12 +705,25 @@
     updateNutritionalProfile: updateNutritionalProfile,
     listConsumptions: listConsumptions,
     createConsumption: createConsumption,
+    updateConsumption: updateConsumption,
     getNutritionalProgress: getNutritionalProgress,
+    getNutritionalRequirements: getNutritionalRequirements,
+    proposeNutritionalGoal: proposeNutritionalGoal,
+    createNutritionalGoal: createNutritionalGoal,
+    listNutritionalGoals: listNutritionalGoals,
+    
+    listRoles: listRoles,
+    listPermissions: listPermissions,
+    listUserRoles: listUserRoles,
+    assignUserRole: assignUserRole,
+    removeUserRole: removeUserRole,
+    listRolePermissions: listRolePermissions,
     
     requestLlmRecommendation: requestLlmRecommendation,
     getAiRequestStatus: getAiRequestStatus,
     requestFoodRecognition: requestFoodRecognition,
     confirmFoodRecognition: confirmFoodRecognition,
+    getAiResult: getAiResult,
     
     processLlm: processLlm,
     analyzeVision: analyzeVision

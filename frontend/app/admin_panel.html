@@ -13,152 +13,90 @@
     <link rel="stylesheet" href="../css/header-kora.css">
     <link rel="stylesheet" href="../css/admin.css">
     <link rel="icon" type="image/png" sizes="32x32" href="../images/k.svg">
-<style>
-    html {
-        visibility: hidden;
-    }
-</style> 
 </head>
 <body>
-     <header class="kora-header">
-            <div class="kora-header__inner">
-
-                
-
-
-                
-                <nav class="kora-header__nav kora-header__nav--left">
-                    <a href="admin_panel.html">INICIO</a>
-                    <a href="admin_foods.html">ALIMENTOS</a>
-                </nav>
-
-                
-                <div class="kora-header__brand">
-                    <a href="#">
-                        <span class="kora-header__brand-text">KORA</span>
-                    </a>
-                </div>
-
-                
-                <nav class="kora-header__nav kora-header__nav--right">
-                    <a href="admin_users.html">USUARIOS</a>
-                    <a href="admin_audit.html">AUDITORIA</a>
-                </nav>
-
-
-
+    <header class="kora-header">
+        <div class="kora-header__inner">
+            <nav class="kora-header__nav kora-header__nav--left">
+                <a href="admin_panel.html">INICIO</a>
+                <a href="admin_foods.html">ALIMENTOS</a>
+            </nav>
+            <div class="kora-header__brand">
+                <a href="admin_panel.html">
+                    <span class="kora-header__brand-text">KORA</span>
+                </a>
             </div>
-        </header>
+            <nav class="kora-header__nav kora-header__nav--right">
+                <a href="admin_users.html">USUARIOS</a>
+                <a href="admin_audit.html">AUDITORIA</a>
+            </nav>
+        </div>
+    </header>
+
     <div class="admin-shell">
-            <div class="admin-content">
-                <div class="admin-page-header">
-                    <div>
-                        <h1>Indicadores generales</h1>
-                        <p>Resumen del estado de Kora y accesos rápidos a las áreas de gestión.</p>
-                    </div>
+        <div class="admin-content">
+            <div class="admin-page-header">
+                <div>
+                    <h1>Indicadores generales</h1>
+                    <p>Resumen del estado de Kora desde Identity y Business (datos reales).</p>
                 </div>
+            </div>
 
-                <!-- KPIs -->
-                <div class="admin-kpi-grid">
-                    <div class="admin-kpi admin-kpi--accent">
-                        <div class="admin-kpi__label">Alimentos activos</div>
-                        <div class="admin-kpi__value" id="kpi-foods">—</div>
-                        <div class="admin-kpi__hint">En catálogo</div>
-                    </div>
-                    <div class="admin-kpi">
-                        <div class="admin-kpi__label">Usuarios registrados</div>
-                        <div class="admin-kpi__value" id="kpi-users">—</div>
-                        <div class="admin-kpi__hint">Cuentas totales</div>
-                    </div>
-                    <div class="admin-kpi">
-                        <div class="admin-kpi__label">Usuarios activos</div>
-                        <div class="admin-kpi__value" id="kpi-users-active">—</div>
-                        <div class="admin-kpi__hint">Últimos 30 días</div>
-                    </div>
-                    <div class="admin-kpi">
-                        <div class="admin-kpi__label">Eventos de auditoría</div>
-                        <div class="admin-kpi__value" id="kpi-audit">—</div>
-                        <div class="admin-kpi__hint">Últimas 24 h</div>
-                    </div>
+            <div class="admin-kpi-grid">
+                <div class="admin-kpi admin-kpi--accent">
+                    <div class="admin-kpi__label">Alimentos en catálogo</div>
+                    <div class="admin-kpi__value" id="kpi-foods">—</div>
+                    <div class="admin-kpi__hint">Business · foods</div>
                 </div>
-
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px;">
-                    <!-- Quick access -->
-                    <div class="admin-card">
-                        <h2 class="admin-card__title">Accesos rápidos</h2>
-                        <div class="admin-quick-grid">
-                            <a href="admin_foods.html" class="admin-quick-link">
-                                <span class="admin-quick-link__icon">＋</span>
-                                <span class="admin-quick-link__label">Registrar alimento</span>
-                            </a>
-                            <a href="admin_foods.html" class="admin-quick-link">
-                                <span class="admin-quick-link__icon">◎</span>
-                                <span class="admin-quick-link__label">Catálogo de alimentos</span>
-                            </a>
-                            <a href="admin_users.html" class="admin-quick-link">
-                                <span class="admin-quick-link__icon">👤</span>
-                                <span class="admin-quick-link__label">Gestionar usuarios</span>
-                            </a>
-                            <a href="admin_audit.html" class="admin-quick-link">
-                                <span class="admin-quick-link__icon">📋</span>
-                                <span class="admin-quick-link__label">Ver auditoría</span>
-                            </a>
-                        </div>
-                    </div>
-
-                    <!-- Recent activity -->
-                    <div class="admin-card">
-                        <h2 class="admin-card__title">Actividad reciente</h2>
-                        <ul class="admin-activity-list" id="recent-activity">
-                            <li>
-                                <span class="admin-activity-list__time">Hoy, 08:42</span>
-                                <span class="admin-activity-list__text"><strong>Alimento registrado:</strong> Manzana roja</span>
-                            </li>
-                            <li>
-                                <span class="admin-activity-list__time">Hoy, 07:15</span>
-                                <span class="admin-activity-list__text"><strong>Estado de cuenta:</strong> usuario@ejemplo.com → inactivo</span>
-                            </li>
-                            <li>
-                                <span class="admin-activity-list__time">Ayer, 22:03</span>
-                                <span class="admin-activity-list__text"><strong>Error IA:</strong> fallo al analizar imagen</span>
-                            </li>
-                            <li>
-                                <span class="admin-activity-list__time">Ayer, 18:40</span>
-                                <span class="admin-activity-list__text"><strong>Alimento modificado:</strong> Arroz integral</span>
-                            </li>
-                        </ul>
-                    </div>
+                <div class="admin-kpi">
+                    <div class="admin-kpi__label">Usuarios activos</div>
+                    <div class="admin-kpi__value" id="kpi-users">—</div>
+                    <div class="admin-kpi__hint">Identity · users</div>
                 </div>
-
-                <div class="admin-note" style="margin-top: 8px;">
-                    Los indicadores y la actividad se cargarán desde el backend cuando esté disponible.
-                    Los datos mostrados son de ejemplo para la interfaz.
+                <div class="admin-kpi">
+                    <div class="admin-kpi__label">Usuarios (activos listados)</div>
+                    <div class="admin-kpi__value" id="kpi-users-active">—</div>
+                    <div class="admin-kpi__hint">Solo cuentas activas</div>
                 </div>
+                <div class="admin-kpi">
+                    <div class="admin-kpi__label">Eventos de auditoría</div>
+                    <div class="admin-kpi__value" id="kpi-audit">—</div>
+                    <div class="admin-kpi__hint">No expuesto en Gateway</div>
+                </div>
+            </div>
+
+            <div class="admin-card" style="margin-top: 1.5rem;">
+                <h2>Actividad / estado</h2>
+                <ul class="admin-activity-list" id="recent-activity">
+                    <li><span class="admin-activity-list__text">Cargando…</span></li>
+                </ul>
+                <p class="admin-note" id="stat-last-updated" style="margin-top: 0.75rem;"></p>
+            </div>
+
+            <div class="admin-note" style="margin-top: 1rem;">
+                Los indicadores se obtienen en tiempo real desde el API Gateway
+                (<code>/api/identity/users/users/</code> y <code>/api/business/foods/</code>).
+                La auditoría de eventos no tiene ruta pública de consulta en el Gateway.
+            </div>
+
+            <div class="admin-card" style="margin-top: 1.5rem;">
+                <h2>Accesos rápidos</h2>
+                <p>
+                    <a class="admin-btn admin-btn--primary" href="admin_foods.html">Gestionar alimentos</a>
+                    <a class="admin-btn admin-btn--secondary" href="admin_users.html">Gestionar usuarios</a>
+                    <a class="admin-btn admin-btn--ghost" href="admin_roles.html">Roles y permisos</a>
+                    <a class="admin-btn admin-btn--ghost" href="admin_audit.html">Auditoría</a>
+                </p>
             </div>
         </div>
     </div>
 
-    <script>
-        (function () {
-            var toggle = document.getElementById('admin-menu-toggle');
-            var sidebar = document.getElementById('admin-sidebar');
-            if (toggle && sidebar) {
-                toggle.addEventListener('click', function () {
-                    sidebar.classList.toggle('is-open');
-                });
-            }
-            // Placeholder KPIs (replace with API calls)
-            document.getElementById('kpi-foods').textContent = '128';
-            document.getElementById('kpi-users').textContent = '56';
-            document.getElementById('kpi-users-active').textContent = '41';
-            document.getElementById('kpi-audit').textContent = '12';
-        })();
-    </script>
-<script src="../js/kora-config.js"></script>
-<script src="../js/kora-api.js"></script>
-<script src="../js/kora-session.js"></script>
-<script>
-    KoraSession.requireAuth();
-</script>
+    <div id="kora-alerts" aria-live="polite"></div>
+
+    <script src="../js/kora-config.js"></script>
+    <script src="../js/kora-api.js"></script>
+    <script src="../js/kora-session.js"></script>
+    <script src="../js/kora-alerts.js"></script>
+    <script src="../js/admin-dashboard.js"></script>
 </body>
 </html>

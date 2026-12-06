@@ -1,20 +1,4 @@
-/**
- * Kora frontend configuration.
- *
- * Routes are aligned with the API Gateway:
- *   /api/identity/*  → svc-identity  (/api/users/*)
- *   /api/business/*  → svc-business  (/api/*)
- *   /api/ai/*        → svc-ai
- *
- * Preferred AI flow (HU-041..045): Frontend → Gateway → Business → Redis → AI
- *   POST /api/business/ai/recommendations/
- *   GET  /api/business/ai-requests/{id}/status/
- *   POST /api/business/food-recognition/
- *   POST /api/business/food-recognition/{id}/confirm/
- *
- * When served behind nginx (same origin), API_BASE is empty so requests use
- * relative /api/... paths that the gateway proxies correctly.
- */
+
 (function (global) {
   "use strict";
 
@@ -38,7 +22,15 @@
       logout: "/api/identity/users/logout/",
       passwordResetRequest: "/api/identity/users/password-reset/",
       passwordResetConfirm: "/api/identity/users/password-reset/confirm/",
-      userDetail: "/api/identity/users/users/", 
+      userDetail: "/api/identity/users/users/",
+      userUpdate: "/api/identity/users/users/",
+      users: "/api/identity/users/users/",
+
+      // RBAC
+      roles: "/api/identity/rbac/roles/",
+      permissions: "/api/identity/rbac/permissions/",
+      userRoles: "/api/identity/rbac/user-roles/",
+      rolePermissions: "/api/identity/rbac/role-permissions/",
 
       
       businessHealth: "/api/business/health/",
@@ -47,6 +39,9 @@
       foodCategories: "/api/business/food-categories/",
       consumptions: "/api/business/consumptions/",
       nutritionalProgress: "/api/business/nutritional-progress/",
+      nutritionalRequirements: "/api/business/nutritional-requirements/",
+      nutritionalGoalProposal: "/api/business/nutritional-goals/proposal/",
+      nutritionalGoals: "/api/business/nutritional-goals/",
 
       
       llmRecommendations: "/api/business/ai/recommendations/",
@@ -56,7 +51,8 @@
 
       
       aiProcess: "/api/ai/process",
-      aiVisionAnalyze: "/api/ai/vision/analyze"
+      aiVisionAnalyze: "/api/ai/vision/analyze",
+      aiResults: "/api/ai/results/"
     },
 
     storageKeys: {
