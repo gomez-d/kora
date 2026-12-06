@@ -275,3 +275,32 @@ These checks demonstrate producer construction, HTTP delivery, service authentic
 ## 13. Implementation summary
 
 HU-047-T05 integrates the 36 authorized activity event types into Identity, Business, AI, and AI Worker, using the existing centralized reception and MongoDB persistence infrastructure. Targeted automated checks and synthetic real HTTP integration checks were completed as described above. Remaining limitations are explicitly documented to distinguish verified behavior from delivery guarantees and untested operational scenarios.
+
+## Sensitive Data Protection
+
+Activity events are validated before being persisted in MongoDB to prevent the storage of sensitive information and unnecessary personal data.
+
+The validation mechanism includes:
+
+- Strict document schemas and event-specific allowed fields.
+- Recursive inspection of document keys and values.
+- Detection of common credential and secret patterns.
+- Rejection of passwords, JWT tokens, API keys, private keys, and database credentials when detected.
+- Personal data minimization.
+- Error responses that do not expose sensitive content.
+
+The `activity_sensitive_data_validator.py` module is integrated into the activity event serializer.
+
+Invalid events are rejected with HTTP 400 and the `invalid_activity_event` error code before persistence.
+
+Personal identifiers required for activity tracking are permitted. Modified field names may be recorded without storing their previous or new values.
+
+### Validation Limitations
+
+Pattern-based detection does not guarantee identification of every possible secret. It complements strict schema validation and event-specific field restrictions.
+
+### Testing
+
+The sensitive data validation tests cover prohibited fields, credential patterns, nested information, permitted values, and safe error messages.
+
+Endpoint tests verify that rejected events do not invoke the persistence mechanism.
