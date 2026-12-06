@@ -16,8 +16,13 @@ import logging
 import re
 from datetime import datetime, timezone
 from typing import Any
-from uuid import uuid4
+from uuid import UUID, uuid4
 
+from app.activity.event_catalog import (
+    CONVERSATION_MEMORY_CLEARED,
+    LLM_GUARDRAIL_TRIGGERED,
+)
+from app.activity.event_service import record_activity_event
 from app.clients.llm_client import LLMClient, LLMClientError
 from app.clients.redis_client import redis_client
 
@@ -135,74 +140,104 @@ def _looks_out_of_scope(text: str) -> bool:
 
 
 class ConversationMemory:
-    """
-    Short-term conversation memory stored in Redis.
-    Keyed by conversation_id (preferred) or user_id.
-    """
+    """Short-term Redis memory isolated by user and conversation."""
 
     def __init__(self, redis_conn=None):
-        self.redis = redis_conn or redis_client
+        self.redis = redis_conn if redis_conn is not None else redis_client
 
-    def _key(self, conversation_id: str) -> str:
-        return f"{MEMORY_KEY_PREFIX}{conversation_id}"
+    def _key(
+        self,
+        conversation_id: str,
+        user_id: str | None = None,
+    ) -> str | None:
+        """Build a user-scoped conversation memory key."""
+        if (
+            not isinstance(conversation_id, str)
+            or not conversation_id
+            or len(conversation_id) > 128
+            or re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", conversation_id) is None
+        ):
+            return None
 
-    def load(self, conversation_id: str) -> list[dict[str, str]]:
-        if not conversation_id:
-            return []
+        if user_id is None:
+            return None
+
         try:
-            raw = self.redis.get(self._key(conversation_id))
+            normalized_user_id = str(UUID(str(user_id)))
+        except (ValueError, TypeError, AttributeError):
+            return None
+
+        return f"{MEMORY_KEY_PREFIX}v2:{normalized_user_id}:{conversation_id}"
+
+    def load(
+        self,
+        conversation_id: str,
+        user_id: str | None = None,
+    ) -> list[dict[str, str]]:
+        """Load memory associated with a specific user."""
+        key = self._key(conversation_id, user_id)
+        if key is None:
+            return []
+
+        try:
+            raw = self.redis.get(key)
             if not raw:
                 return []
             data = json.loads(raw)
             if not isinstance(data, list):
                 return []
             return [
-                {"role": t["role"], "content": t["content"]}
-                for t in data
-                if isinstance(t, dict) and t.get("role") in ("user", "assistant") and t.get("content")
+                {"role": turn["role"], "content": turn["content"]}
+                for turn in data
+                if (
+                    isinstance(turn, dict)
+                    and turn.get("role") in ("user", "assistant")
+                    and isinstance(turn.get("content"), str)
+                    and turn["content"]
+                )
             ][-MAX_HISTORY_TURNS:]
         except Exception:
-            logger.warning("Failed to load conversation memory for %s", conversation_id, exc_info=True)
+            logger.warning("Failed to load conversation memory.")
             return []
 
-    
     def append(
         self,
         conversation_id: str,
         user_message: str,
         assistant_message: str,
+        user_id: str | None = None,
     ) -> None:
-        if not conversation_id:
+        """Append messages to user-scoped conversation memory."""
+        key = self._key(conversation_id, user_id)
+        if key is None:
             return
-        user_message = str(user_message)
-        assistant_message = str(assistant_message)
 
-        history = self.load(conversation_id)
-        history.append({"role": "user", "content": user_message})
-        history.append({"role": "assistant", "content": assistant_message})
+        history = self.load(conversation_id, user_id=user_id)
+        history.append({"role": "user", "content": str(user_message)})
+        history.append({"role": "assistant", "content": str(assistant_message)})
         history = history[-MAX_HISTORY_TURNS:]
 
         try:
             serialized_history = json.dumps(history, ensure_ascii=False)
-            self.redis.setex(
-                self._key(conversation_id),
-                MEMORY_TTL_SECONDS,
-                serialized_history,
-            )
+            self.redis.setex(key, MEMORY_TTL_SECONDS, serialized_history)
         except Exception:
-            logger.warning(
-                "Failed to save conversation memory for %s",
-                conversation_id,
-                exc_info=True,
-            )
+            logger.warning("Failed to save conversation memory.")
 
-    def clear(self, conversation_id: str) -> None:
-        if not conversation_id:
-            return
+    def clear(
+        self,
+        conversation_id: str,
+        user_id: str | None = None,
+    ) -> bool:
+        """Delete memory and confirm whether a key was removed."""
+        key = self._key(conversation_id, user_id)
+        if key is None:
+            return False
+
         try:
-            self.redis.delete(self._key(conversation_id))
+            return self.redis.delete(key) == 1
         except Exception:
-            logger.warning("Failed to clear conversation memory for %s", conversation_id, exc_info=True)
+            logger.warning("Failed to clear conversation memory.")
+            return False
 
 
 class LLMService:
@@ -214,6 +249,38 @@ class LLMService:
         self.llm = llm_client or LLMClient()
         self.memory = memory or ConversationMemory()
 
+    def _record_guardrail_activity(
+        self,
+        request_id: str | None,
+        user_id: str | None,
+        processing_mode: str,
+        guardrail_type: str,
+    ) -> None:
+        """Record a guardrail activation without exposing conversation content."""
+        try:
+            if request_id is None:
+                return
+
+            normalized_request_id = str(UUID(str(request_id)))
+            if processing_mode not in ("sync", "async"):
+                return
+
+            actor_id = None
+            if processing_mode == "sync" and user_id is not None:
+                actor_id = str(UUID(str(user_id)))
+
+            record_activity_event(
+                event=LLM_GUARDRAIL_TRIGGERED,
+                actor_id=actor_id,
+                data={
+                    "request_id": normalized_request_id,
+                    "guardrail_type": guardrail_type,
+                    "model_called": False,
+                },
+            )
+        except Exception:
+            logger.warning("Unable to record LLM guardrail activity.")
+
     def process(
         self,
         *,
@@ -223,6 +290,8 @@ class LLMService:
         user_context: dict[str, Any] | None = None,
         history: list[dict[str, str]] | None = None,
         clear_memory: bool = False,
+        request_id: str | None = None,
+        processing_mode: str = "sync",
     ) -> dict[str, Any]:
         """
         Main entry point.
@@ -250,7 +319,38 @@ class LLMService:
         conv_id = conversation_id or str(uuid4())
 
         if clear_memory:
-            self.memory.clear(conv_id)
+            memory_cleared = self.memory.clear(
+                conv_id,
+                user_id=user_id,
+            )
+
+            if memory_cleared:
+                try:
+                    normalized_user_id = str(
+                        UUID(str(user_id))
+                    )
+
+                    actor_id = (
+                        normalized_user_id
+                        if processing_mode == "sync"
+                        else None
+                    )
+
+                    record_activity_event(
+                        event=CONVERSATION_MEMORY_CLEARED,
+                        actor_id=actor_id,
+                        data={
+                            "conversation_id": conv_id,
+                            "user_id": normalized_user_id,
+                        },
+                    )
+
+                except Exception:
+                    logger.warning(
+                        "Unable to record conversation "
+                        "memory activity."
+                    )
+
         if _looks_like_medical_diagnosis_request(prompt):
             safe_reply = (
                 "Entiendo tu preocupación, pero no puedo realizar diagnósticos médicos "
@@ -259,7 +359,13 @@ class LLMService:
                 "Si quieres, puedo ayudarte con información general sobre hábitos "
                 "alimentarios saludables o ideas de comidas equilibradas."
             )
-            self.memory.append(conv_id, prompt, safe_reply)
+            self.memory.append(conv_id, prompt, safe_reply, user_id=user_id)
+            self._record_guardrail_activity(
+                request_id=request_id,
+                user_id=user_id,
+                processing_mode=processing_mode,
+                guardrail_type="medical_diagnosis_redirect",
+            )
             return {
                 "success": True,
                 "type": "llm",
@@ -278,7 +384,13 @@ class LLMService:
                 "Estoy especializado en nutrición, hábitos alimentarios y bienestar "
                 "relacionado con la alimentación. ¿En qué puedo ayudarte en ese área?"
             )
-            self.memory.append(conv_id, prompt, safe_reply)
+            self.memory.append(conv_id, prompt, safe_reply, user_id=user_id)
+            self._record_guardrail_activity(
+                request_id=request_id,
+                user_id=user_id,
+                processing_mode=processing_mode,
+                guardrail_type="out_of_scope",
+            )
             return {
                 "success": True,
                 "type": "llm",
@@ -290,7 +402,11 @@ class LLMService:
                     "model_called": False,
                 },
             }
-        effective_history = history if history is not None else self.memory.load(conv_id)
+        effective_history = (
+            [] if clear_memory
+            else history if history is not None
+            else self.memory.load(conv_id, user_id=user_id)
+        )
 
         system_prompt = _build_system_prompt(user_context)
 
@@ -322,7 +438,7 @@ class LLMService:
                     "message": f"{type(exc).__name__}: {exc}",
                 },
             }
-        self.memory.append(conv_id, prompt, response_text)
+        self.memory.append(conv_id, prompt, response_text, user_id=user_id)
 
         return {
             "success": True,
