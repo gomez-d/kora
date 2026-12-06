@@ -573,6 +573,42 @@ class ActivityEndpointTests(SimpleTestCase):
 
         self.repository.assert_not_called()
 
+    def test_sensitive_value_in_allowed_field(self):
+        self.authenticate_service("svc-ai")
+
+        document = deepcopy(self.document)
+        sensitive_value = "sk-12345678901234567890"
+
+        document.update({
+            "event": "conversation_memory_cleared",
+            "category": "conversation_management",
+            "service": "svc-ai",
+            "actor_id": self.user_id,
+            "data": {
+                "user_id": self.user_id,
+                "conversation_id": sensitive_value,
+            },
+        })
+
+        response = self.client.post(
+            self.url,
+            document,
+            format="json",
+        )
+
+        self.assert_error_response(
+            response,
+            status.HTTP_400_BAD_REQUEST,
+            "invalid_activity_event",
+        )
+
+        self.assertNotIn(
+            sensitive_value,
+            response.content.decode("utf-8"),
+        )
+
+        self.repository.assert_not_called()
+
     @patch(
         "documents.activity_serializers.validate_activity_event"
     )
