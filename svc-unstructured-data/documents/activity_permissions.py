@@ -5,16 +5,31 @@ from .activity_authentication import ActivityServicePrincipal
 
 
 class IsActivityService(BasePermission):
-    """Allow access only to authenticated activity event producers."""
+    """Authorize activity history read and write operations."""
 
-    message = "The service is not authorized to submit activity events."
+    message = "The service is not authorized for this operation."
     code = "unauthorized_event_source"
 
     def has_permission(self, request, view):
-        return (
-            isinstance(request.user, ActivityServicePrincipal)
-            and request.user.is_authenticated
-        )
+        principal = request.user
+
+        if (
+            not isinstance(principal, ActivityServicePrincipal)
+            or not principal.is_authenticated
+        ):
+            return False
+
+        if request.method == "GET":
+            return principal.service_name == "activity-query"
+
+        if request.method == "POST":
+            return principal.service_name in {
+                "svc-identity",
+                "svc-business",
+                "svc-ai",
+            }
+
+        return True
 
 
 def validate_activity_event_source(principal, document):

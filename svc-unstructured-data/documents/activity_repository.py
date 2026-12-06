@@ -128,3 +128,56 @@ def store_activity_event(document):
             bson_document
         ),
     }
+
+def list_activity_events(
+    *,
+    user_id=None,
+    event=None,
+    service=None,
+    start_date=None,
+    end_date=None,
+    limit=20,
+    offset=0,
+):
+    """Retrieve activity events using optional filters and pagination."""
+
+    query = {}
+
+    if user_id is not None:
+        query["$or"] = [
+            {"actor_id": user_id},
+            {"data.user_id": user_id},
+        ]
+
+    if event is not None:
+        query["event"] = event
+
+    if service is not None:
+        query["service"] = service
+
+    timestamp_filter = {}
+
+    if start_date is not None:
+        timestamp_filter["$gte"] = start_date
+
+    if end_date is not None:
+        timestamp_filter["$lte"] = end_date
+
+    if timestamp_filter:
+        query["timestamp"] = timestamp_filter
+
+    cursor = (
+        activity_history_collection
+        .find(query)
+        .sort([
+            ("timestamp", DESCENDING),
+            ("_id", DESCENDING),
+        ])
+        .skip(offset)
+        .limit(limit)
+    )
+
+    return [
+        activity_document_to_json(document)
+        for document in cursor
+    ]

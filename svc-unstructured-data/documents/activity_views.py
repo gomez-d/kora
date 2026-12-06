@@ -11,10 +11,14 @@ from .activity_permissions import (
 from .activity_serializers import (
     ActivityEventSerializer,
     ActivityEventTooLargeError,
+    ActivityQuerySerializer,
 )
 from .activity_exceptions import activity_exception_handler
 from .activity_parsers import ActivityJSONParser
-from .activity_repository import store_activity_event
+from .activity_repository import (
+    store_activity_event,
+    list_activity_events,
+)
 
 
 class ActivityEventCreateView(APIView):
@@ -33,6 +37,7 @@ class ActivityEventCreateView(APIView):
     ]
 
     http_method_names = [
+        "get",
         "post",
         "options",
     ]
@@ -40,6 +45,42 @@ class ActivityEventCreateView(APIView):
     def get_exception_handler(self):
         """Use the activity-specific exception handler."""
         return activity_exception_handler
+
+    def get(self, request):
+        """Retrieve activity history using validated query filters."""
+
+        serializer = ActivityQuerySerializer(
+            data=request.query_params
+        )
+
+        if not serializer.is_valid():
+            return Response(
+                {
+                    "success": False,
+                    "code": "invalid_activity_query",
+                    "message": "Invalid activity query parameters.",
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        filters = serializer.validated_data
+
+        documents = list_activity_events(**filters)
+
+        return Response(
+            {
+                "success": True,
+                "code": "activity_events_retrieved",
+                "message": "Activity events retrieved successfully.",
+                "data": {
+                    "count": len(documents),
+                    "limit": filters["limit"],
+                    "offset": filters["offset"],
+                    "results": documents,
+                },
+            },
+            status=status.HTTP_200_OK,
+        )
 
     def post(self, request):
         document = request.data

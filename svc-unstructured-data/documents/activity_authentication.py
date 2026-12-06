@@ -41,6 +41,16 @@ class ActivityServiceAuthentication(BaseAuthentication):
 
         provided_token = authorization[1]
 
+        if compare_digest(
+            provided_token,
+            settings.ACTIVITY_QUERY_TOKEN.encode("utf-8"),
+        ):
+            principal = ActivityServicePrincipal(
+                service_name="activity-query"
+            )
+
+            return principal, None
+
         for service_name, expected_token in (
             settings.ACTIVITY_SERVICE_TOKENS.items()
         ):

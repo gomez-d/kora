@@ -81,3 +81,73 @@ class ActivityEventSerializer(serializers.BaseSerializer):
 
     def to_representation(self, instance):
         return instance
+
+class ActivityQuerySerializer(serializers.Serializer):
+    """Validate activity history query parameters."""
+
+    user_id = serializers.UUIDField(
+        required=False,
+    )
+
+    event = serializers.RegexField(
+        regex=r"^[a-z][a-z0-9_]*\Z",
+        max_length=100,
+        required=False,
+    )
+
+    service = serializers.ChoiceField(
+        choices=(
+            "svc-identity",
+            "svc-business",
+            "svc-ai",
+        ),
+        required=False,
+    )
+
+    start_date = serializers.DateTimeField(
+        required=False,
+    )
+
+    end_date = serializers.DateTimeField(
+        required=False,
+    )
+
+    limit = serializers.IntegerField(
+        min_value=1,
+        max_value=100,
+        default=20,
+        required=False,
+    )
+
+    offset = serializers.IntegerField(
+        min_value=0,
+        max_value=10000,
+        default=0,
+        required=False,
+    )
+
+    def validate(self, attrs):
+        """Validate query parameter consistency."""
+
+        unknown_fields = (
+            set(self.initial_data) - set(self.fields)
+        )
+
+        if unknown_fields:
+            raise serializers.ValidationError(
+                "Unsupported query parameters."
+            )
+
+        start_date = attrs.get("start_date")
+        end_date = attrs.get("end_date")
+
+        if (
+            start_date is not None
+            and end_date is not None
+            and start_date > end_date
+        ):
+            raise serializers.ValidationError(
+                "The start date must not exceed the end date."
+            )
+
+        return attrs
