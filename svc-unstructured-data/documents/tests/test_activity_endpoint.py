@@ -475,13 +475,13 @@ class ActivityEndpointTests(SimpleTestCase):
 
         self.repository.assert_not_called()
 
-    def test_get_method_not_allowed(self):
+    def test_producer_cannot_query_activity_history(self):
         response = self.client.get(self.url)
 
         self.assert_error_response(
             response,
-            status.HTTP_405_METHOD_NOT_ALLOWED,
-            "method_not_allowed",
+            status.HTTP_403_FORBIDDEN,
+            "unauthorized_event_source",
         )
 
         self.repository.assert_not_called()
