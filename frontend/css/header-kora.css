@@ -91,7 +91,7 @@ body {
     bottom: -4px;
     width: 0;
     height: 1.5px;
-    background: var(--color-1);
+    background: var(--color-6);
     transition: width 0.25s ease;
 }
 
