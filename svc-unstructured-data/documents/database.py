@@ -18,6 +18,8 @@ ai_recommendations_collection = database['ai_recommendations']
 ml_results_collection = database['ml_results']
 logs_collection = database['logs']
 
+# Dedicated collection for append-only activity history documents.
+activity_history_collection = database['activity_history']
 
 def ensure_ai_processing_indexes():
     """

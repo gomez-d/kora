@@ -52,6 +52,65 @@ if not UNSTRUCTURED_DATA_SERVICE_TOKEN:
         "UNSTRUCTURED_DATA_SERVICE_TOKEN is not configured."
     )
 
+# Activity history service authentication
+def load_activity_token(env_name, secret_name):
+    secret_file = Path(
+        os.getenv(
+            f"{env_name}_FILE",
+            f"/run/secrets/{secret_name}"
+        )
+    )
+
+    if secret_file.is_file():
+        token = secret_file.read_text(encoding="utf-8").strip()
+    else:
+        token = os.getenv(env_name, "").strip()
+
+    if not token:
+        raise ImproperlyConfigured(
+            f"{env_name} is not configured."
+        )
+
+    if len(token) != 64 or any(
+        char not in "0123456789abcdef" for char in token
+    ):
+        raise ImproperlyConfigured(
+            f"{env_name} has an invalid format."
+        )
+
+    return token
+
+ACTIVITY_SERVICE_TOKENS = {
+    "svc-identity": load_activity_token(
+        "ACTIVITY_IDENTITY_TOKEN",
+        "activity_identity_token"
+    ),
+    "svc-business": load_activity_token(
+        "ACTIVITY_BUSINESS_TOKEN",
+        "activity_business_token"
+    ),
+    "svc-ai": load_activity_token(
+        "ACTIVITY_AI_TOKEN",
+        "activity_ai_token"
+    ),
+}
+
+if len(set(ACTIVITY_SERVICE_TOKENS.values())) != len(
+    ACTIVITY_SERVICE_TOKENS
+):
+    raise ImproperlyConfigured(
+        "Activity service authentication tokens must be unique."
+    )
+
+ACTIVITY_QUERY_TOKEN = load_activity_token(
+    "ACTIVITY_QUERY_TOKEN",
+    "activity_query_token",
+)
+
+if ACTIVITY_QUERY_TOKEN in ACTIVITY_SERVICE_TOKENS.values():
+    raise ImproperlyConfigured(
+        "The activity query token must differ from producer tokens."
+    )
 
 # Application definition
 

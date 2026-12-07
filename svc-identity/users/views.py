@@ -38,6 +38,13 @@ from rbac.permissions import (
     HasSelfOrKoraPermission
 )
 from clients.unstructured_data_client import send_identity_event
+from activity.event_catalog import (
+    USER_REGISTERED,
+    LOGIN_SUCCEEDED,
+    USER_UPDATED,
+    USER_DEACTIVATED,
+)
+from activity.event_service import record_activity_event
 
 class HealthCheckView(APIView):
     """
@@ -92,11 +99,23 @@ class UserRegistrationView(APIView):
 
     permission_classes = [AllowAny]
 
+    @transaction.atomic
     def post(self, request):
         serializer = UserRegistrationSerializer(data=request.data)
 
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
+
+        # Register activity only after successful user creation
+        # and default role assignment.
+        record_activity_event(
+            event=USER_REGISTERED,
+            actor_id=None,
+            data={
+                "user_id": user.id,
+            },
+            after_commit=True,
+        )
 
         return Response(
             {
@@ -106,9 +125,6 @@ class UserRegistrationView(APIView):
             },
             status=status.HTTP_201_CREATED
         )
-            
-               
-
 
 class UserDetailView(APIView):
     """
@@ -157,9 +173,13 @@ class UserDetailView(APIView):
             status=status.HTTP_200_OK
         )
 
+    @transaction.atomic
     def delete(self, request, user_id):
         try:
-            user = User.objects.get(id=user_id)
+            user = User.objects.select_for_update().get(
+                id=user_id
+            )
+
         except User.DoesNotExist:
             return Response(
                 {
@@ -169,8 +189,20 @@ class UserDetailView(APIView):
                 status=status.HTTP_404_NOT_FOUND
             )
 
-        user.is_active = False
-        user.save(update_fields=["is_active"])
+        # Record activity only when the user transitions
+        # from active to inactive.
+        if user.is_active:
+            user.is_active = False
+            user.save(update_fields=["is_active"])
+
+            record_activity_event(
+                event=USER_DEACTIVATED,
+                actor_id=request.user.id,
+                data={
+                    "user_id": user.id,
+                },
+                after_commit=True,
+            )
 
         return Response(
             {
@@ -200,15 +232,26 @@ class UserUpdateView(APIView):
     # personal information through this endpoint.
     any_permissions = {}
 
+    ACTIVITY_TRACKED_FIELDS = (
+        "email",
+        "first_name",
+        "last_name",
+        "date_of_birth",
+    )
+
     def put(self, request, user_id):
         return self.update_user(request, user_id, partial=False)
 
     def patch(self, request, user_id):
         return self.update_user(request, user_id, partial=True)
 
+    @transaction.atomic
     def update_user(self, request, user_id, partial):
         try:
-            user = User.objects.get(id=user_id)
+            user = User.objects.select_for_update().get(
+                id=user_id
+            )
+
         except User.DoesNotExist:
             return Response(
                 {
@@ -225,7 +268,38 @@ class UserUpdateView(APIView):
         )
 
         if serializer.is_valid():
-            serializer.save()
+            # Capture the original values of tracked fields.
+            original_values = {
+                field: getattr(user, field)
+                for field in self.ACTIVITY_TRACKED_FIELDS
+            }
+
+            # Persist the validated user information.
+            user = serializer.save()
+
+            # Retrieve the effective persisted values.
+            user.refresh_from_db(
+                fields=self.ACTIVITY_TRACKED_FIELDS
+            )
+
+            # Identify fields that actually changed.
+            modified_fields = [
+                field
+                for field in self.ACTIVITY_TRACKED_FIELDS
+                if original_values[field] != getattr(user, field)
+            ]
+
+            # Record activity only when effective changes exist.
+            if modified_fields:
+                record_activity_event(
+                    event=USER_UPDATED,
+                    actor_id=request.user.id,
+                    data={
+                        "user_id": user.id,
+                        "modified_fields": modified_fields,
+                    },
+                    after_commit=True,
+                )
 
             return Response(
                 {
@@ -289,6 +363,7 @@ class UserLoginView(APIView):
                 },
                 status=status.HTTP_401_UNAUTHORIZED
             )
+
         refresh = RefreshToken.for_user(user)
 
         # Add the current user roles to the signed identity context.
@@ -297,14 +372,28 @@ class UserLoginView(APIView):
         # Add the user's effective permissions to the signed identity context.
         refresh["permissions"] = get_user_permission_names(user)
 
+        # Generate the signed tokens before recording successful login.
+        access_token = str(refresh.access_token)
+        refresh_token = str(refresh)
+
+        # Record successful authentication activity.
+        record_activity_event(
+            event=LOGIN_SUCCEEDED,
+            actor_id=user.id,
+            data={
+                "user_id": user.id,
+            },
+            after_commit=True,
+        )
+
         return Response(
             {
                 "success": True,
                 "message": "Credentials verified successfully.",
                 "data": {
                     "user_id": str(user.id),
-                    "access": str(refresh.access_token),
-                    "refresh": str(refresh),
+                    "access": access_token,
+                    "refresh": refresh_token,
                 }
             },
             status=status.HTTP_200_OK

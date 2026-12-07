@@ -10,10 +10,21 @@ import os
 from datetime import datetime, timezone
 from pathlib import Path
 from threading import Lock
-from uuid import uuid4
+from time import monotonic
+from uuid import UUID, uuid4
 
 import redis
 import requests
+
+from app.activity.event_catalog import (
+    FOOD_RECOGNITION_STARTED,
+    FOOD_RECOGNITION_COMPLETED,
+    FOOD_RECOGNITION_FAILED,
+    LLM_RECOMMENDATION_STARTED,
+    LLM_RECOMMENDATION_COMPLETED,
+    LLM_RECOMMENDATION_FAILED,
+)
+from app.activity.event_service import record_activity_event
 
 from app.clients.redis_client import redis_client
 from app.messaging.contracts import (
@@ -26,6 +37,36 @@ logger = logging.getLogger(__name__)
 
 _ai_service = None
 _ai_service_lock = Lock()
+
+
+PROCESSING_ACTIVITY_EVENTS = {
+    "food_recognition": {
+        "started": FOOD_RECOGNITION_STARTED,
+        "completed": FOOD_RECOGNITION_COMPLETED,
+        "failed": FOOD_RECOGNITION_FAILED,
+    },
+    "llm_recommendation": {
+        "started": LLM_RECOMMENDATION_STARTED,
+        "completed": LLM_RECOMMENDATION_COMPLETED,
+        "failed": LLM_RECOMMENDATION_FAILED,
+    },
+}
+
+
+PROCESSING_ACTIVITY_ERROR_CODES = {
+    "food_recognition": frozenset({
+        "missing_image_reference",
+        "image_load_failed",
+        "model_error",
+        "unexpected_error",
+    }),
+    "llm_recommendation": frozenset({
+        "missing_prompt",
+        "llm_service_error",
+        "llm_error",
+        "unexpected_error",
+    }),
+}
 
 
 def _get_ai_service():
@@ -47,6 +88,102 @@ def _utc_now_iso():
         .isoformat(timespec="seconds")
         .replace("+00:00", "Z")
     )
+
+
+def _normalize_activity_uuid(value):
+    """Normalize an optional UUID used in activity documents."""
+
+    if value is None:
+        return None
+
+    try:
+        return str(UUID(str(value)))
+
+    except (ValueError, TypeError, AttributeError):
+        return None
+
+
+def _record_processing_activity(
+    event,
+    operation,
+    status,
+    request_id,
+    user_id=None,
+    error_code=None,
+    started_at=None,
+):
+    """
+    Record asynchronous AI processing activity.
+
+    Activity delivery must remain independent from Redis
+    communication and the primary processing operation.
+    """
+
+    try:
+        activity_event = PROCESSING_ACTIVITY_EVENTS[
+            operation
+        ][status]
+
+        normalized_request_id = _normalize_activity_uuid(
+            request_id
+        )
+
+        if normalized_request_id is None:
+            logger.warning(
+                "Unable to record activity: invalid request identifier."
+            )
+            return
+
+        data = {
+            "request_id": normalized_request_id,
+            "processing_mode": "async",
+        }
+
+        normalized_user_id = _normalize_activity_uuid(
+            user_id
+        )
+
+        if normalized_user_id is not None:
+            data["user_id"] = normalized_user_id
+
+        if status == "failed":
+            allowed_codes = PROCESSING_ACTIVITY_ERROR_CODES[
+                operation
+            ]
+
+            data["error_code"] = (
+                error_code
+                if isinstance(error_code, str)
+                and error_code in allowed_codes
+                else "unexpected_error"
+            )
+
+        metadata = {}
+
+        source_event_id = _normalize_activity_uuid(
+            event.get("event_id")
+        )
+
+        if source_event_id is not None:
+            metadata["source_event_id"] = source_event_id
+
+        if started_at is not None:
+            metadata["duration_ms"] = max(
+                0,
+                int((monotonic() - started_at) * 1000),
+            )
+
+        record_activity_event(
+            event=activity_event,
+            actor_id=None,
+            data=data,
+            metadata=metadata,
+        )
+
+    except Exception:
+        logger.warning(
+            "Unable to record asynchronous AI processing activity."
+        )
 
 
 def _build_completed_event(request_id, operation, user_id, result):
@@ -246,14 +383,12 @@ def _normalize_detections(detections):
     return normalized
 
 
-def _publish_failure(
-    request_id,
-    operation,
-    user_id,
-    error_code,
-    error_message,
-):
-    """Publish a failure event and update its processing status."""
+def _publish_failure(request_id, operation, user_id, error_code, error_message, *, source_event=None, started_at=None):
+    """
+    Publish a failure event, update its processing status,
+    and record the corresponding activity event.
+    """
+
     error = {
         "code": error_code,
         "message": error_message,
@@ -267,14 +402,28 @@ def _publish_failure(
         error_message,
     )
 
+    # Publish the original processing result to Redis Streams.
     _publish_result(failed)
 
+    # Preserve the existing processing status mechanism.
     _store_status_in_redis(
         request_id,
         "failed",
         error,
         user_id=user_id,
     )
+
+    # Record activity independently of the published result.
+    if source_event is not None:
+        _record_processing_activity(
+            event=source_event,
+            operation=operation,
+            status="failed",
+            request_id=request_id,
+            user_id=user_id,
+            error_code=error_code,
+            started_at=started_at,
+        )
 
     return {
         "status": "failed",
@@ -284,8 +433,10 @@ def _publish_failure(
 
 def handle_food_recognition(event):
     """
-    Process an asynchronous food recognition request.
+    Process an asynchronous food recognition request
+    and record its activity lifecycle.
     """
+
     if not isinstance(event, dict):
         raise ValueError("Invalid event structure.")
 
@@ -302,6 +453,17 @@ def handle_food_recognition(event):
     user_id = data.get("user_id", "")
     payload = data.get("payload", {})
 
+    started_at = monotonic()
+
+    # Record the beginning of asynchronous processing.
+    _record_processing_activity(
+        event=event,
+        operation="food_recognition",
+        status="started",
+        request_id=request_id,
+        user_id=user_id,
+    )
+
     if not isinstance(payload, dict):
         return _publish_failure(
             request_id,
@@ -309,6 +471,8 @@ def handle_food_recognition(event):
             user_id,
             "invalid_payload",
             "Event payload must be an object.",
+            source_event=event,
+            started_at=started_at,
         )
 
     logger.info(
@@ -332,6 +496,8 @@ def handle_food_recognition(event):
             user_id,
             "missing_image_reference",
             "payload.image_reference is required.",
+            source_event=event,
+            started_at=started_at,
         )
 
     try:
@@ -354,20 +520,33 @@ def handle_food_recognition(event):
             user_id,
             "image_load_failed",
             str(exc),
+            source_event=event,
+            started_at=started_at,
         )
 
     try:
-        analysis = _get_ai_service().process_vision(image_bytes)
+        # Disable synchronous activity tracking to prevent
+        # duplicate events from the AIService facade.
+        analysis = _get_ai_service().process_vision(
+            image_bytes,
+            track_activity=False,
+        )
 
         if not isinstance(analysis, dict):
             raise ValueError("Invalid AIService response.")
 
         if analysis.get("success") is not True:
             error = analysis.get("error")
+
             if isinstance(error, dict):
-                message = error.get("message", "Vision processing failed.")
+                message = error.get(
+                    "message",
+                    "Vision processing failed.",
+                )
+
             elif isinstance(error, str):
                 message = error
+
             else:
                 message = "Vision processing failed."
 
@@ -389,6 +568,8 @@ def handle_food_recognition(event):
             user_id,
             "model_error",
             f"Vision model error: {type(exc).__name__}",
+            source_event=event,
+            started_at=started_at,
         )
 
     result = {
@@ -414,6 +595,16 @@ def handle_food_recognition(event):
         user_id=user_id,
     )
 
+    # Record successful asynchronous processing.
+    _record_processing_activity(
+        event=event,
+        operation="food_recognition",
+        status="completed",
+        request_id=request_id,
+        user_id=user_id,
+        started_at=started_at,
+    )
+
     _try_store_ai_result(
         request_id,
         user_id,
@@ -435,8 +626,10 @@ def handle_food_recognition(event):
 
 def handle_llm_recommendation(event):
     """
-    Process an asynchronous LLM recommendation or conversation request.
+    Process an asynchronous LLM recommendation or conversation
+    request and record its activity lifecycle.
     """
+
     from app.services.llm_service import LLMService
 
     if not isinstance(event, dict):
@@ -455,6 +648,17 @@ def handle_llm_recommendation(event):
     user_id = data.get("user_id", "")
     payload = data.get("payload", {}) or {}
 
+    started_at = monotonic()
+
+    # Record the beginning of asynchronous processing.
+    _record_processing_activity(
+        event=event,
+        operation="llm_recommendation",
+        status="started",
+        request_id=request_id,
+        user_id=user_id,
+    )
+
     if not isinstance(payload, dict):
         return _publish_failure(
             request_id,
@@ -462,6 +666,8 @@ def handle_llm_recommendation(event):
             user_id,
             "invalid_payload",
             "Event payload must be an object.",
+            source_event=event,
+            started_at=started_at,
         )
 
     logger.info(
@@ -485,6 +691,8 @@ def handle_llm_recommendation(event):
             user_id,
             "missing_prompt",
             "payload.prompt is required and must be a non-empty string.",
+            source_event=event,
+            started_at=started_at,
         )
 
     conversation_id = payload.get("conversation_id")
@@ -511,6 +719,8 @@ def handle_llm_recommendation(event):
             user_context=user_context,
             history=history,
             clear_memory=clear_memory,
+            request_id=request_id,
+            processing_mode="async",
         )
 
         if not isinstance(result, dict):
@@ -528,6 +738,8 @@ def handle_llm_recommendation(event):
             user_id,
             "llm_service_error",
             f"{type(exc).__name__}: {exc}",
+            source_event=event,
+            started_at=started_at,
         )
 
     if result.get("success") is not True:
@@ -539,6 +751,7 @@ def handle_llm_recommendation(event):
                 "message",
                 "LLM processing failed.",
             )
+
         else:
             error_code = "llm_error"
             error_message = "LLM processing failed."
@@ -549,6 +762,8 @@ def handle_llm_recommendation(event):
             user_id,
             error_code,
             error_message,
+            source_event=event,
+            started_at=started_at,
         )
 
     completed = _build_completed_event(
@@ -565,6 +780,16 @@ def handle_llm_recommendation(event):
         "completed",
         result,
         user_id=user_id,
+    )
+
+    # Record successful asynchronous processing.
+    _record_processing_activity(
+        event=event,
+        operation="llm_recommendation",
+        status="completed",
+        request_id=request_id,
+        user_id=user_id,
+        started_at=started_at,
     )
 
     _try_store_ai_result(

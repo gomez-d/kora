@@ -1,0 +1,1535 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Kora activity document \u2014 HU-047-T02",
+  "description": "Proposed JSON transport contract. Semantic and byte-size checks are additionally required.",
+  "type": "object",
+  "properties": {
+    "event_id": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/uuid"
+        },
+        {
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        }
+      ]
+    },
+    "event": {
+      "enum": [
+        "user_registered",
+        "user_updated",
+        "user_deactivated",
+        "login_succeeded",
+        "role_created",
+        "role_updated",
+        "role_deleted",
+        "permission_created",
+        "permission_updated",
+        "permission_deleted",
+        "user_role_assigned",
+        "user_role_removed",
+        "role_permission_assigned",
+        "role_permission_removed",
+        "nutritional_profile_created",
+        "nutritional_profile_updated",
+        "food_category_created",
+        "food_created",
+        "food_updated",
+        "food_deleted",
+        "consumption_created",
+        "consumption_updated",
+        "food_recognition_requested",
+        "food_recognition_confirmed",
+        "food_recognition_rejected",
+        "llm_recommendation_requested",
+        "food_recognition_started",
+        "food_recognition_completed",
+        "food_recognition_failed",
+        "llm_recommendation_started",
+        "llm_recommendation_completed",
+        "llm_recommendation_failed",
+        "conversation_memory_cleared",
+        "llm_guardrail_triggered",
+        "ai_processing_retried",
+        "ai_message_dead_lettered"
+      ]
+    },
+    "category": {
+      "enum": [
+        "user_activity",
+        "rbac_administration",
+        "business_activity",
+        "ai_request_activity",
+        "ai_processing",
+        "conversation_management",
+        "worker_operations"
+      ]
+    },
+    "service": {
+      "enum": [
+        "svc-identity",
+        "svc-business",
+        "svc-ai"
+      ]
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"
+    },
+    "actor_id": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/uuid"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "data": {
+      "type": "object"
+    },
+    "metadata": {
+      "type": "object",
+      "properties": {
+        "correlation_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "source_event_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "duration_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "event_id",
+    "event",
+    "category",
+    "service",
+    "timestamp",
+    "actor_id",
+    "data"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "modifiedFields": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 32,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "maxLength": 64,
+        "pattern": "^[a-z][a-z0-9_]*$"
+      }
+    },
+    "messageId": {
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^[0-9]+-[0-9]+$"
+    },
+    "conversationId": {
+      "type": "string",
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+    }
+  },
+  "oneOf": [
+    {
+      "properties": {
+        "event": {
+          "const": "user_registered"
+        },
+        "category": {
+          "const": "user_activity"
+        },
+        "service": {
+          "const": "svc-identity"
+        },
+        "actor_id": {
+          "type": "null"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "user_id": {
+              "$ref": "#/$defs/uuid"
+            }
+          },
+          "required": [
+            "user_id"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "properties": {
+        "event": {
+          "const": "user_updated"
+        },
+        "category": {
+          "const": "user_activity"
+        },
+        "service": {
+          "const": "svc-identity"
+        },
+        "actor_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "user_id": {
+              "$ref": "#/$defs/uuid"
+            },
+            "modified_fields": {
+              "$ref": "#/$defs/modifiedFields"
+            }
+          },
+          "required": [
+            "user_id",
+            "modified_fields"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "properties": {
+        "event": {
+          "const": "user_deactivated"
+        },
+        "category": {
+          "const": "user_activity"
+        },
+        "service": {
+          "const": "svc-identity"
+        },
+        "actor_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "user_id": {
+              "$ref": "#/$defs/uuid"
+            }
+          },
+          "required": [
+            "user_id"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "properties": {
+        "event": {
+          "const": "login_succeeded"
+        },
+        "category": {
+          "const": "user_activity"
+        },
+        "service": {
+          "const": "svc-identity"
+        },
+        "actor_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "user_id": {
+              "$ref": "#/$defs/uuid"
+            }
+          },
+          "required": [
+            "user_id"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "properties": {
+        "event": {
+          "const": "role_created"
+        },
+        "category": {
+          "const": "rbac_administration"
+        },
+        "service": {
+          "const": "svc-identity"
+        },
+        "actor_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "role_id": {
+              "$ref": "#/$defs/uuid"
+            }
+          },
+          "required": [
+            "role_id"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "properties": {
+        "event": {
+          "const": "role_updated"
+        },
+        "category": {
+          "const": "rbac_administration"
+        },
+        "service": {
+          "const": "svc-identity"
+        },
+        "actor_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "role_id": {
+              "$ref": "#/$defs/uuid"
+            },
+            "modified_fields": {
+              "$ref": "#/$defs/modifiedFields"
+            }
+          },
+          "required": [
+            "role_id",
+            "modified_fields"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "properties": {
+        "event": {
+          "const": "role_deleted"
+        },
+        "category": {
+          "const": "rbac_administration"
+        },
+        "service": {
+          "const": "svc-identity"
+        },
+        "actor_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "role_id": {
+              "$ref": "#/$defs/uuid"
+            }
+          },
+          "required": [
+            "role_id"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "properties": {
+        "event": {
+          "const": "permission_created"
+        },
+        "category": {
+          "const": "rbac_administration"
+        },
+        "service": {
+          "const": "svc-identity"
+        },
+        "actor_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "permission_id": {
+              "$ref": "#/$defs/uuid"
+            }
+          },
+          "required": [
+            "permission_id"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "properties": {
+        "event": {
+          "const": "permission_updated"
+        },
+        "category": {
+          "const": "rbac_administration"
+        },
+        "service": {
+          "const": "svc-identity"
+        },
+        "actor_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "permission_id": {
+              "$ref": "#/$defs/uuid"
+            },
+            "modified_fields": {
+              "$ref": "#/$defs/modifiedFields"
+            }
+          },
+          "required": [
+            "permission_id",
+            "modified_fields"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "properties": {
+        "event": {
+          "const": "permission_deleted"
+        },
+        "category": {
+          "const": "rbac_administration"
+        },
+        "service": {
+          "const": "svc-identity"
+        },
+        "actor_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "permission_id": {
+              "$ref": "#/$defs/uuid"
+            }
+          },
+          "required": [
+            "permission_id"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "properties": {
+        "event": {
+          "const": "user_role_assigned"
+        },
+        "category": {
+          "const": "rbac_administration"
+        },
+        "service": {
+          "const": "svc-identity"
+        },
+        "actor_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "user_id": {
+              "$ref": "#/$defs/uuid"
+            },
+            "role_id": {
+              "$ref": "#/$defs/uuid"
+            }
+          },
+          "required": [
+            "user_id",
+            "role_id"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "properties": {
+        "event": {
+          "const": "user_role_removed"
+        },
+        "category": {
+          "const": "rbac_administration"
+        },
+        "service": {
+          "const": "svc-identity"
+        },
+        "actor_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "user_id": {
+              "$ref": "#/$defs/uuid"
+            },
+            "role_id": {
+              "$ref": "#/$defs/uuid"
+            }
+          },
+          "required": [
+            "user_id",
+            "role_id"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "properties": {
+        "event": {
+          "const": "role_permission_assigned"
+        },
+        "category": {
+          "const": "rbac_administration"
+        },
+        "service": {
+          "const": "svc-identity"
+        },
+        "actor_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "role_id": {
+              "$ref": "#/$defs/uuid"
+            },
+            "permission_id": {
+              "$ref": "#/$defs/uuid"
+            }
+          },
+          "required": [
+            "role_id",
+            "permission_id"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "properties": {
+        "event": {
+          "const": "role_permission_removed"
+        },
+        "category": {
+          "const": "rbac_administration"
+        },
+        "service": {
+          "const": "svc-identity"
+        },
+        "actor_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "role_id": {
+              "$ref": "#/$defs/uuid"
+            },
+            "permission_id": {
+              "$ref": "#/$defs/uuid"
+            }
+          },
+          "required": [
+            "role_id",
+            "permission_id"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "properties": {
+        "event": {
+          "const": "nutritional_profile_created"
+        },
+        "category": {
+          "const": "business_activity"
+        },
+        "service": {
+          "const": "svc-business"
+        },
+        "actor_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "user_id": {
+              "$ref": "#/$defs/uuid"
+            },
+            "profile_id": {
+              "$ref": "#/$defs/uuid"
+            }
+          },
+          "required": [
+            "user_id",
+            "profile_id"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "properties": {
+        "event": {
+          "const": "nutritional_profile_updated"
+        },
+        "category": {
+          "const": "business_activity"
+        },
+        "service": {
+          "const": "svc-business"
+        },
+        "actor_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "user_id": {
+              "$ref": "#/$defs/uuid"
+            },
+            "profile_id": {
+              "$ref": "#/$defs/uuid"
+            },
+            "modified_fields": {
+              "$ref": "#/$defs/modifiedFields"
+            }
+          },
+          "required": [
+            "user_id",
+            "profile_id",
+            "modified_fields"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "properties": {
+        "event": {
+          "const": "food_category_created"
+        },
+        "category": {
+          "const": "business_activity"
+        },
+        "service": {
+          "const": "svc-business"
+        },
+        "actor_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "category_id": {
+              "$ref": "#/$defs/uuid"
+            }
+          },
+          "required": [
+            "category_id"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "properties": {
+        "event": {
+          "const": "food_created"
+        },
+        "category": {
+          "const": "business_activity"
+        },
+        "service": {
+          "const": "svc-business"
+        },
+        "actor_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "food_id": {
+              "$ref": "#/$defs/uuid"
+            }
+          },
+          "required": [
+            "food_id"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "properties": {
+        "event": {
+          "const": "food_updated"
+        },
+        "category": {
+          "const": "business_activity"
+        },
+        "service": {
+          "const": "svc-business"
+        },
+        "actor_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "food_id": {
+              "$ref": "#/$defs/uuid"
+            },
+            "modified_fields": {
+              "$ref": "#/$defs/modifiedFields"
+            }
+          },
+          "required": [
+            "food_id",
+            "modified_fields"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "properties": {
+        "event": {
+          "const": "food_deleted"
+        },
+        "category": {
+          "const": "business_activity"
+        },
+        "service": {
+          "const": "svc-business"
+        },
+        "actor_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "food_id": {
+              "$ref": "#/$defs/uuid"
+            }
+          },
+          "required": [
+            "food_id"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "properties": {
+        "event": {
+          "const": "consumption_created"
+        },
+        "category": {
+          "const": "business_activity"
+        },
+        "service": {
+          "const": "svc-business"
+        },
+        "actor_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "user_id": {
+              "$ref": "#/$defs/uuid"
+            },
+            "consumption_id": {
+              "$ref": "#/$defs/uuid"
+            }
+          },
+          "required": [
+            "user_id",
+            "consumption_id"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "properties": {
+        "event": {
+          "const": "consumption_updated"
+        },
+        "category": {
+          "const": "business_activity"
+        },
+        "service": {
+          "const": "svc-business"
+        },
+        "actor_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "user_id": {
+              "$ref": "#/$defs/uuid"
+            },
+            "consumption_id": {
+              "$ref": "#/$defs/uuid"
+            },
+            "modified_fields": {
+              "$ref": "#/$defs/modifiedFields"
+            }
+          },
+          "required": [
+            "user_id",
+            "consumption_id",
+            "modified_fields"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "properties": {
+        "event": {
+          "const": "food_recognition_requested"
+        },
+        "category": {
+          "const": "ai_request_activity"
+        },
+        "service": {
+          "const": "svc-business"
+        },
+        "actor_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "user_id": {
+              "$ref": "#/$defs/uuid"
+            },
+            "request_id": {
+              "$ref": "#/$defs/uuid"
+            }
+          },
+          "required": [
+            "user_id",
+            "request_id"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "properties": {
+        "event": {
+          "const": "food_recognition_confirmed"
+        },
+        "category": {
+          "const": "ai_request_activity"
+        },
+        "service": {
+          "const": "svc-business"
+        },
+        "actor_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "user_id": {
+              "$ref": "#/$defs/uuid"
+            },
+            "request_id": {
+              "$ref": "#/$defs/uuid"
+            }
+          },
+          "required": [
+            "user_id",
+            "request_id"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "properties": {
+        "event": {
+          "const": "food_recognition_rejected"
+        },
+        "category": {
+          "const": "ai_request_activity"
+        },
+        "service": {
+          "const": "svc-business"
+        },
+        "actor_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "user_id": {
+              "$ref": "#/$defs/uuid"
+            },
+            "request_id": {
+              "$ref": "#/$defs/uuid"
+            }
+          },
+          "required": [
+            "user_id",
+            "request_id"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "properties": {
+        "event": {
+          "const": "llm_recommendation_requested"
+        },
+        "category": {
+          "const": "ai_request_activity"
+        },
+        "service": {
+          "const": "svc-business"
+        },
+        "actor_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "user_id": {
+              "$ref": "#/$defs/uuid"
+            },
+            "request_id": {
+              "$ref": "#/$defs/uuid"
+            }
+          },
+          "required": [
+            "user_id",
+            "request_id"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "properties": {
+        "event": {
+          "const": "food_recognition_started"
+        },
+        "category": {
+          "const": "ai_processing"
+        },
+        "service": {
+          "const": "svc-ai"
+        },
+        "actor_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "user_id": {
+              "$ref": "#/$defs/uuid"
+            },
+            "request_id": {
+              "$ref": "#/$defs/uuid"
+            },
+            "processing_mode": {
+              "enum": [
+                "sync",
+                "async"
+              ]
+            }
+          },
+          "required": [
+            "request_id",
+            "processing_mode"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "data": {
+                "properties": {
+                  "processing_mode": {
+                    "const": "async"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "actor_id": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "properties": {
+        "event": {
+          "const": "food_recognition_completed"
+        },
+        "category": {
+          "const": "ai_processing"
+        },
+        "service": {
+          "const": "svc-ai"
+        },
+        "actor_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "user_id": {
+              "$ref": "#/$defs/uuid"
+            },
+            "request_id": {
+              "$ref": "#/$defs/uuid"
+            },
+            "processing_mode": {
+              "enum": [
+                "sync",
+                "async"
+              ]
+            }
+          },
+          "required": [
+            "request_id",
+            "processing_mode"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "data": {
+                "properties": {
+                  "processing_mode": {
+                    "const": "async"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "actor_id": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "properties": {
+        "event": {
+          "const": "food_recognition_failed"
+        },
+        "category": {
+          "const": "ai_processing"
+        },
+        "service": {
+          "const": "svc-ai"
+        },
+        "actor_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "user_id": {
+              "$ref": "#/$defs/uuid"
+            },
+            "request_id": {
+              "$ref": "#/$defs/uuid"
+            },
+            "processing_mode": {
+              "enum": [
+                "sync",
+                "async"
+              ]
+            },
+            "error_code": {
+              "enum": [
+                "missing_image_reference",
+                "image_load_failed",
+                "model_error",
+                "unexpected_error"
+              ]
+            }
+          },
+          "required": [
+            "request_id",
+            "processing_mode",
+            "error_code"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "data": {
+                "properties": {
+                  "processing_mode": {
+                    "const": "async"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "actor_id": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "properties": {
+        "event": {
+          "const": "llm_recommendation_started"
+        },
+        "category": {
+          "const": "ai_processing"
+        },
+        "service": {
+          "const": "svc-ai"
+        },
+        "actor_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "user_id": {
+              "$ref": "#/$defs/uuid"
+            },
+            "request_id": {
+              "$ref": "#/$defs/uuid"
+            },
+            "processing_mode": {
+              "enum": [
+                "sync",
+                "async"
+              ]
+            }
+          },
+          "required": [
+            "request_id",
+            "processing_mode"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "data": {
+                "properties": {
+                  "processing_mode": {
+                    "const": "async"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "actor_id": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "properties": {
+        "event": {
+          "const": "llm_recommendation_completed"
+        },
+        "category": {
+          "const": "ai_processing"
+        },
+        "service": {
+          "const": "svc-ai"
+        },
+        "actor_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "user_id": {
+              "$ref": "#/$defs/uuid"
+            },
+            "request_id": {
+              "$ref": "#/$defs/uuid"
+            },
+            "processing_mode": {
+              "enum": [
+                "sync",
+                "async"
+              ]
+            }
+          },
+          "required": [
+            "request_id",
+            "processing_mode"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "data": {
+                "properties": {
+                  "processing_mode": {
+                    "const": "async"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "actor_id": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "properties": {
+        "event": {
+          "const": "llm_recommendation_failed"
+        },
+        "category": {
+          "const": "ai_processing"
+        },
+        "service": {
+          "const": "svc-ai"
+        },
+        "actor_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "user_id": {
+              "$ref": "#/$defs/uuid"
+            },
+            "request_id": {
+              "$ref": "#/$defs/uuid"
+            },
+            "processing_mode": {
+              "enum": [
+                "sync",
+                "async"
+              ]
+            },
+            "error_code": {
+              "enum": [
+                "missing_prompt",
+                "llm_service_error",
+                "llm_error",
+                "unexpected_error"
+              ]
+            }
+          },
+          "required": [
+            "request_id",
+            "processing_mode",
+            "error_code"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "data": {
+                "properties": {
+                  "processing_mode": {
+                    "const": "async"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "actor_id": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "properties": {
+        "event": {
+          "const": "conversation_memory_cleared"
+        },
+        "category": {
+          "const": "conversation_management"
+        },
+        "service": {
+          "const": "svc-ai"
+        },
+        "actor_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "user_id": {
+              "$ref": "#/$defs/uuid"
+            },
+            "conversation_id": {
+              "$ref": "#/$defs/conversationId"
+            }
+          },
+          "required": [
+            "conversation_id"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "properties": {
+        "event": {
+          "const": "llm_guardrail_triggered"
+        },
+        "category": {
+          "const": "conversation_management"
+        },
+        "service": {
+          "const": "svc-ai"
+        },
+        "actor_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "request_id": {
+              "$ref": "#/$defs/uuid"
+            },
+            "guardrail_type": {
+              "enum": [
+                "medical_diagnosis_redirect",
+                "out_of_scope"
+              ]
+            },
+            "model_called": {
+              "const": false
+            }
+          },
+          "required": [
+            "request_id",
+            "guardrail_type",
+            "model_called"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "properties": {
+        "event": {
+          "const": "ai_processing_retried"
+        },
+        "category": {
+          "const": "worker_operations"
+        },
+        "service": {
+          "const": "svc-ai"
+        },
+        "actor_id": {
+          "type": "null"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "request_id": {
+              "$ref": "#/$defs/uuid"
+            },
+            "message_id": {
+              "$ref": "#/$defs/messageId"
+            },
+            "attempt_number": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 2147483647
+            }
+          },
+          "required": [
+            "message_id",
+            "attempt_number"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "properties": {
+        "event": {
+          "const": "ai_message_dead_lettered"
+        },
+        "category": {
+          "const": "worker_operations"
+        },
+        "service": {
+          "const": "svc-ai"
+        },
+        "actor_id": {
+          "type": "null"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "message_id": {
+              "$ref": "#/$defs/messageId"
+            },
+            "attempt_count": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            },
+            "error_code": {
+              "enum": [
+                "invalid_message",
+                "max_attempts_exceeded",
+                "processing_error"
+              ]
+            }
+          },
+          "required": [
+            "message_id",
+            "attempt_count",
+            "error_code"
+          ],
+          "additionalProperties": false
+        }
+      }
+    }
+  ]
+}

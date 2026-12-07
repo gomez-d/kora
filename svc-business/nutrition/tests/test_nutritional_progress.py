@@ -3,6 +3,7 @@ from datetime import date, datetime
 from decimal import Decimal
 import uuid
 
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
@@ -153,26 +154,13 @@ class NutritionalProgressTests(APITestCase):
 
         response = self.get_progress()
 
-        self.assertEqual(
-            response.status_code,
-            status.HTTP_200_OK,
-        )
-
-        self.assertEqual(
-            response.data["target"]["calories"],
-            "600.00",
-        )
-
-        self.assertEqual(
-            response.data["consumed"]["calories"],
-            "650.00",
-        )
-
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["target"]["calories"], "600.00")
+        self.assertEqual(response.data["consumed"]["calories"], "650.00")
         self.assertEqual(
             response.data["progress"]["calories"]["difference"],
             "-50.00",
         )
-
         self.assertEqual(
             response.data["progress"]["calories"]["percentage"],
             "108.33",
@@ -201,15 +189,8 @@ class NutritionalProgressTests(APITestCase):
 
         response = self.get_progress()
 
-        self.assertEqual(
-            response.status_code,
-            status.HTTP_200_OK,
-        )
-
-        self.assertEqual(
-            response.data["consumed"]["calories"],
-            "250.00",
-        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["consumed"]["calories"], "250.00")
 
     def test_ignore_consumption_from_other_users(self):
         """Consumption belonging to another user must not be included."""
@@ -234,15 +215,8 @@ class NutritionalProgressTests(APITestCase):
 
         response = self.get_progress()
 
-        self.assertEqual(
-            response.status_code,
-            status.HTTP_200_OK,
-        )
-
-        self.assertEqual(
-            response.data["consumed"]["calories"],
-            "100.00",
-        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["consumed"]["calories"], "100.00")
 
     def test_user_without_consumptions(self):
         """A user without consumption records must receive zero totals."""
@@ -255,15 +229,8 @@ class NutritionalProgressTests(APITestCase):
 
         response = self.get_progress()
 
-        self.assertEqual(
-            response.status_code,
-            status.HTTP_200_OK,
-        )
-
-        self.assertEqual(
-            response.data["consumed"]["calories"],
-            "0.00",
-        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["consumed"]["calories"], "0.00")
 
     def test_user_without_profile(self):
         """A user without a nutritional profile must receive 404."""
@@ -272,21 +239,18 @@ class NutritionalProgressTests(APITestCase):
 
         response = self.get_progress()
 
-        self.assertEqual(
-            response.status_code,
-            status.HTTP_404_NOT_FOUND,
-        )
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
-    def test_user_with_multiple_profiles(self):
-        """Multiple profiles must be treated as an inconsistent state."""
+    def test_database_rejects_multiple_profiles_for_same_user(self):
+        """The database must enforce one nutritional profile per user."""
 
-        self.create_profile(self.user_id)
-
-        response = self.get_progress()
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                self.create_profile(self.user_id)
 
         self.assertEqual(
-            response.status_code,
-            status.HTTP_409_CONFLICT,
+            NutritionalProfile.objects.filter(user_id=self.user_id).count(),
+            1,
         )
 
     def test_user_without_goals(self):
@@ -294,10 +258,7 @@ class NutritionalProgressTests(APITestCase):
 
         response = self.get_progress()
 
-        self.assertEqual(
-            response.status_code,
-            status.HTTP_404_NOT_FOUND,
-        )
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
     def test_invalid_date_format(self):
         """Dates must follow YYYY-MM-DD format."""
@@ -306,10 +267,7 @@ class NutritionalProgressTests(APITestCase):
             start_date="01-11-2026",
         )
 
-        self.assertEqual(
-            response.status_code,
-            status.HTTP_400_BAD_REQUEST,
-        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_start_date_after_end_date(self):
         """The start date cannot be later than the end date."""
@@ -319,17 +277,11 @@ class NutritionalProgressTests(APITestCase):
             end_date="2026-11-01",
         )
 
-        self.assertEqual(
-            response.status_code,
-            status.HTTP_400_BAD_REQUEST,
-        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_missing_date_parameters(self):
         """Both date parameters are mandatory."""
 
         response = self.client.get(self.url)
 
-        self.assertEqual(
-            response.status_code,
-            status.HTTP_400_BAD_REQUEST,
-        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
