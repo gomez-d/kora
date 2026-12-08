@@ -1,15 +1,4 @@
-/**
- * kora-main-panel.js
- * Dashboard (main_panel.html) con datos reales del backend Business.
- *
- * Contrato backend:
- * - GET /consumptions/?user_id=<UUID> (obligatorio)
- *   opcionales: start_date, end_date, ordering, page_size (máx 100)
- * - Historial: consumption_items[].food es STRING (nombre), sin categoría
- * - GET /foods/ incluye category { id, name, ... } → se usa para enriquecer
- * - GET /nutritional-progress/?start_date=&end_date=
- *   404 sin objetivos → se calculan macros del día desde consumos
- */
+
 (function (global) {
   "use strict";
 
@@ -81,11 +70,7 @@
       .replace(/[^a-z0-9]+/g, " ")
       .trim();
   }
-
-  // ---------------------------------------------------------------------------
-  // Usuario / auth
-  // ---------------------------------------------------------------------------
-  function resolveUserId() {
+function resolveUserId() {
     var user = (global.KoraApi && KoraApi.getUser && KoraApi.getUser()) || {};
     return user.user_id || user.id || null;
   }
@@ -138,10 +123,6 @@
       }, 50);
     });
   }
-
-  // ---------------------------------------------------------------------------
-  // Catálogo (para resolver categoría cuando el historial solo trae el nombre)
-  // ---------------------------------------------------------------------------
   var catalogById = {};
   var catalogByName = {};
   var catalogPromise = null;
@@ -164,7 +145,7 @@
       if (f.id) catalogById[f.id] = f;
       if (f.name) catalogByName[normText(f.name)] = f;
     });
-    // Compartido con otras páginas si hace falta
+    
     global.KoraNutritionCatalog = catalogById;
     global.KoraNutritionCatalogByName = catalogByName;
   }
@@ -172,7 +153,7 @@
   async function loadCatalog() {
     if (catalogPromise) return catalogPromise;
 
-    // Reutilizar catálogo ya publicado (p. ej. tras visitar registro)
+    
     if (
       global.KoraNutritionCatalogByName &&
       Object.keys(global.KoraNutritionCatalogByName).length
@@ -214,12 +195,12 @@
   }
 
   function resolveCategory(it, foodName) {
-    // 1) Campos directos del item
+    
     if (it.category_name) return it.category_name;
     if (typeof it.category === "string" && it.category) return it.category;
     if (it.category && it.category.name) return it.category.name;
 
-    // 2) food como objeto embebido
+    
     if (it.food && typeof it.food === "object") {
       var fromObj = categoryFromFood(it.food);
       if (fromObj) return fromObj;
@@ -229,13 +210,13 @@
       }
     }
 
-    // 3) food_id
+    
     if (it.food_id && catalogById[it.food_id]) {
       var fromId = categoryFromFood(catalogById[it.food_id]);
       if (fromId) return fromId;
     }
 
-    // 4) Nombre (historial: food es string)
+    
     var key = normText(foodName);
     if (key && catalogByName[key]) {
       var fromName = categoryFromFood(catalogByName[key]);
@@ -245,9 +226,6 @@
     return "Sin categoría";
   }
 
-  // ---------------------------------------------------------------------------
-  // Parseo consumos
-  // ---------------------------------------------------------------------------
   function extractItemsFromConsumptions(records) {
     var out = [];
     (records || []).forEach(function (rec) {
@@ -317,9 +295,6 @@
     return streak;
   }
 
-  // ---------------------------------------------------------------------------
-  // UI
-  // ---------------------------------------------------------------------------
   function setRingProgress(pct) {
     var ring = $("cal-ring");
     if (!ring) return;
@@ -544,10 +519,6 @@
       list.appendChild(li);
     });
   }
-
-  // ---------------------------------------------------------------------------
-  // API
-  // ---------------------------------------------------------------------------
   async function fetchTodayProgress(today) {
     try {
       return await KoraApi.getNutritionalProgress({
@@ -752,10 +723,6 @@
 
     return flatItems;
   }
-
-  // ---------------------------------------------------------------------------
-  // Boot
-  // ---------------------------------------------------------------------------
   async function loadMainPanel() {
     if (!$("kpi-streak") && !$("cal-ring")) return;
 
@@ -785,7 +752,7 @@
     var from30 = isoDate(daysAgo(29));
     setText("today-badge", "Cargando…");
 
-    // Catálogo en paralelo con consumos (necesario para categorías)
+    
     var catalogTask = loadCatalog();
     var recordsTask = fetchConsumptions(userId, from30, today);
 

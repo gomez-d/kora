@@ -105,10 +105,6 @@
     });
   }
 
-  
-  // ======================================================================
-  // Utilidades compartidas (registro de consumo + historial)
-  // ======================================================================
 
   function normText(s) {
     return String(s || "")
@@ -200,11 +196,7 @@
     return catalogPromise;
   }
 
-  /**
-   * Relaciona un nombre detectado por la IA (p. ej. "chicken") con un alimento
-   * del catálogo. Solo acepta coincidencias seguras (mismo nombre, singular/plural
-   * o mismas palabras en otro orden); si no hay, devuelve null y el usuario elige.
-   */
+
   function matchCatalogFood(catalog, detectedName) {
     var n = normText(detectedName);
     if (!n) return null;
@@ -388,7 +380,6 @@
       var fields = document.createElement("div");
       fields.className = "s-intake__card-fields";
 
-      // Alimento del catálogo (aporta el UUID que exige el backend)
       var foodLabel = document.createElement("label");
       foodLabel.textContent = "Alimento del catálogo";
       var select = document.createElement("select");
@@ -530,8 +521,6 @@
       }
     }
 
-    // --- Resultados de la IA (kora-vision.js) ---------------------------
-
     document.addEventListener("kora:vision:reset", function () {
       removeCardsBySource("ai");
       hideResultsIfEmpty();
@@ -548,7 +537,6 @@
       await ensureCatalog();
       removeCardsBySource("ai");
 
-      // Une detecciones repetidas conservando la de mayor confianza.
       var seen = {};
       var unique = [];
       detections.forEach(function (d) {
@@ -583,8 +571,7 @@
       }
     });
 
-    // --- Agregar un alimento que la IA no vio ---------------------------
-
+  
     if (btnAdd) {
       btnAdd.addEventListener("click", function () {
         var food = catalogById[addSelect.value];
@@ -597,8 +584,6 @@
         setSummary("");
       });
     }
-
-    // --- Descartar análisis ---------------------------------------------
 
     if (btnDiscard) {
       btnDiscard.addEventListener("click", async function () {
@@ -616,8 +601,6 @@
         }
       });
     }
-
-    // --- Registrar: un POST independiente por alimento ------------------
 
     function goToHistory() {
       window.location.href = "food_intake_history.html";
@@ -643,7 +626,6 @@
         return;
       }
 
-      // 1) Validar todo antes de enviar nada.
       var firstInvalid = null;
       pending.forEach(function (c) {
         if (c.status === "error") setCardState(c, "pending", "");
@@ -681,7 +663,6 @@
       refreshButtons();
       setSummary("");
 
-      // 2) Confirmar ante el backend los alimentos de la IA (HU-045).
       var recognitionId = null;
       var aiPending = pending.filter(function (c) { return c.source === "ai"; });
       if (aiPending.length && window.KoraVision && KoraVision.getCurrentRequestId()) {
@@ -699,8 +680,6 @@
           return;
         }
       }
-
-      // 3) Un registro por alimento, en orden. Si uno falla, los demás siguen.
       var notes = ((notesInput && notesInput.value) || "").trim();
       var ok = 0;
       var failed = 0;
@@ -757,11 +736,9 @@
       }
     });
 
-    // --- Arranque ---------------------------------------------------------
 
     refreshButtons();
 
-    // Precarga el catálogo y, si se llegó desde el Catálogo con ?food_id=…, agrega ese alimento.
     (async function () {
       var params = new URLSearchParams(window.location.search);
       var paramId = params.get("food_id");
@@ -788,13 +765,6 @@
     })();
   }
 
-  // ======================================================================
-  // Historial de consumo
-  //
-  // GET /api/business/consumptions/?user_id=…  (paginado, 10 por página por defecto)
-  // Cada registro: { id, consumed_at, notes, consumption_items: [
-  //   { id, food: "NOMBRE", quantity, serving_unit: "G"|"ML", calories, protein, … } ] }
-  // ======================================================================
 
   async function initFoodIntakeHistoryPage() {
     var tbody = document.getElementById("history-tbody") ||
@@ -816,7 +786,6 @@
     var modal = document.getElementById("history-detail-modal");
     var allRows = [];
 
-    // Registros ocultos mediante borrado lógico visual (localStorage)
     var hiddenStorageKey = "kora_hidden_consumptions_" + userId;
     var hiddenConsumptions = {};
 
@@ -884,7 +853,6 @@
             ? it.food
             : (it.food && it.food.name) || it.food_name || "Alimento";
 
-          // Clave única para poder ocultar cada item individualmente
           var hiddenKey = it.id
             ? "item_" + it.id
             : "consumption_" + rec.id + "_item_" + index;
@@ -992,7 +960,6 @@
         var name = titleCase(item.food_name);
         var qty = formatNum(item.quantity) + " " + item.unit;
 
-        // ---------- Versión tabla ----------
         if (tbody) {
           var tr = document.createElement("tr");
           [
@@ -1024,7 +991,6 @@
           tbody.appendChild(tr);
         }
 
-        // ---------- Versión tarjetas (móvil) ----------
         if (cardsEl) {
           var card = document.createElement("article");
           card.className = "s-history__card";
@@ -1154,11 +1120,7 @@
   }
 
   
-
-  // =====================================================================
-  // Account settings (identity + profile + restrictions / medical / prefs)
-  // =====================================================================
-  function ageFromDateOfBirth(dob) {
+function ageFromDateOfBirth(dob) {
     if (!dob) return null;
     var d;
     try {
@@ -1249,7 +1211,6 @@
     if (nameEl && displayName) nameEl.textContent = displayName;
     if (emailEl && displayEmail) emailEl.textContent = displayEmail;
 
-    // ---- Identity: nombre, correo, fecha de nacimiento → edad ----
     try {
       var detailResp = await KoraApi.getUserDetail(userId);
       var detail = (detailResp && detailResp.data) || detailResp || {};
@@ -1299,7 +1260,6 @@
       }
     }
 
-    // ---- Profile + complementary state ----
     var profileId = null;
     var state = {
       medical_conditions: [],
@@ -1348,7 +1308,6 @@
       });
     }
 
-    // Load nutritional profile (single object for authenticated user)
     try {
       var p = await fetchOwnNutritionalProfile();
       if (p) {
@@ -1589,9 +1548,6 @@
     }
   }
 
-  // =====================================================================
-  // Main panel / dashboard (portada)
-  // =====================================================================
   function formatNum(n) {
     var x = Number(n);
     if (isNaN(x)) return "—";
