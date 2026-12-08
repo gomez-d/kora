@@ -53,13 +53,13 @@
 .s-header__logo--main img{
     width: 60px;
     height:  60px;
-    object-fit: cover;
+    object-fit: contain;
 }
 .page-main .s-header__perfil img {
     width: 80px;
     height:  80px;
     border-radius: 50%;
-    object-fit: cover;
+    object-fit: contain;
 }
 
 .page-main .s-header--main .s-megamenu {
@@ -249,7 +249,7 @@
 
 .s-footer--main .ss-copyright {
     margin: 0;
-    font-size: 0.85rem;
+    font-size: 2rem;
     color: var(--color-gray-15);
 }
 

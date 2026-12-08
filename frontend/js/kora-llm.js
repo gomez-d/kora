@@ -252,15 +252,14 @@
           } catch (error) {}
         }
 
-        window.KoraChatUI.appendMessage(answer, "bot");
-
+        
         var disclaimer = result.disclaimer ||
-          "Esta información no constituye un diagnóstico médico ni sustituye el consejo de un profesional de la salud.";
+            "Esta información no constituye un diagnóstico médico ni sustituye el consejo de un profesional de la salud.";
 
-        window.KoraChatUI.appendMessage(disclaimer, "bot");
+        var completeAnswer = answer + "\n\n*" + disclaimer + "*";
 
-      } catch (error) {
-        removeMessage(loadingEl);
+        window.KoraChatUI.appendMessage(completeAnswer, "bot");
+
 
         window.KoraChatUI.appendMessage(
           "Error: " + (error.message || error),

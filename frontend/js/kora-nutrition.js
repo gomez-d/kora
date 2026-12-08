@@ -29,6 +29,8 @@
   async function initNutritionalProfilePage() {
     var form = document.getElementById("form-perfil-nutricional");
     if (!form || !window.KoraApi) return;
+    // Account settings page has its own enhanced handler for the same form
+    if (document.getElementById("section-restrictions")) return;
 
     var userId = getUserId();
     if (!userId) return;
@@ -103,10 +105,6 @@
     });
   }
 
-  
-  // ======================================================================
-  // Utilidades compartidas (registro de consumo + historial)
-  // ======================================================================
 
   function normText(s) {
     return String(s || "")
@@ -198,11 +196,7 @@
     return catalogPromise;
   }
 
-  /**
-   * Relaciona un nombre detectado por la IA (p. ej. "chicken") con un alimento
-   * del catálogo. Solo acepta coincidencias seguras (mismo nombre, singular/plural
-   * o mismas palabras en otro orden); si no hay, devuelve null y el usuario elige.
-   */
+
   function matchCatalogFood(catalog, detectedName) {
     var n = normText(detectedName);
     if (!n) return null;
@@ -319,7 +313,7 @@
       el.li.classList.toggle("is-error", status === "error");
       el.state.textContent = message || "";
       el.state.className = "s-intake__state" +
-        (status === "done" ? " is-ok" : status === "error" ? " is-error" : ""); co
+        (status === "done" ? " is-ok" : status === "error" ? " is-error" : ""); 
       var lock = status === "done" || status === "saving";
       el.qty.disabled = lock;
       el.select.disabled = lock;
@@ -386,7 +380,6 @@
       var fields = document.createElement("div");
       fields.className = "s-intake__card-fields";
 
-      // Alimento del catálogo (aporta el UUID que exige el backend)
       var foodLabel = document.createElement("label");
       foodLabel.textContent = "Alimento del catálogo";
       var select = document.createElement("select");
@@ -507,7 +500,15 @@
       try {
         catalogList = await loadCatalog();
         catalogById = {};
-        catalogList.forEach(function (f) { catalogById[f.id] = f; });
+        window.KoraNutritionCatalog = window.KoraNutritionCatalog || {};
+        window.KoraNutritionCatalogByName = window.KoraNutritionCatalogByName || {};
+        catalogList.forEach(function (f) {
+          catalogById[f.id] = f;
+          window.KoraNutritionCatalog[f.id] = f;
+          if (f.name) {
+            window.KoraNutritionCatalogByName[normText(f.name)] = f;
+          }
+        });
         populateAddSelect();
         return true;
       } catch (err) {
@@ -519,8 +520,6 @@
         return false;
       }
     }
-
-    // --- Resultados de la IA (kora-vision.js) ---------------------------
 
     document.addEventListener("kora:vision:reset", function () {
       removeCardsBySource("ai");
@@ -538,7 +537,6 @@
       await ensureCatalog();
       removeCardsBySource("ai");
 
-      // Une detecciones repetidas conservando la de mayor confianza.
       var seen = {};
       var unique = [];
       detections.forEach(function (d) {
@@ -573,8 +571,7 @@
       }
     });
 
-    // --- Agregar un alimento que la IA no vio ---------------------------
-
+  
     if (btnAdd) {
       btnAdd.addEventListener("click", function () {
         var food = catalogById[addSelect.value];
@@ -587,8 +584,6 @@
         setSummary("");
       });
     }
-
-    // --- Descartar análisis ---------------------------------------------
 
     if (btnDiscard) {
       btnDiscard.addEventListener("click", async function () {
@@ -606,8 +601,6 @@
         }
       });
     }
-
-    // --- Registrar: un POST independiente por alimento ------------------
 
     function goToHistory() {
       window.location.href = "food_intake_history.html";
@@ -633,7 +626,6 @@
         return;
       }
 
-      // 1) Validar todo antes de enviar nada.
       var firstInvalid = null;
       pending.forEach(function (c) {
         if (c.status === "error") setCardState(c, "pending", "");
@@ -671,7 +663,6 @@
       refreshButtons();
       setSummary("");
 
-      // 2) Confirmar ante el backend los alimentos de la IA (HU-045).
       var recognitionId = null;
       var aiPending = pending.filter(function (c) { return c.source === "ai"; });
       if (aiPending.length && window.KoraVision && KoraVision.getCurrentRequestId()) {
@@ -689,8 +680,6 @@
           return;
         }
       }
-
-      // 3) Un registro por alimento, en orden. Si uno falla, los demás siguen.
       var notes = ((notesInput && notesInput.value) || "").trim();
       var ok = 0;
       var failed = 0;
@@ -747,11 +736,9 @@
       }
     });
 
-    // --- Arranque ---------------------------------------------------------
 
     refreshButtons();
 
-    // Precarga el catálogo y, si se llegó desde el Catálogo con ?food_id=…, agrega ese alimento.
     (async function () {
       var params = new URLSearchParams(window.location.search);
       var paramId = params.get("food_id");
@@ -778,13 +765,6 @@
     })();
   }
 
-  // ======================================================================
-  // Historial de consumo
-  //
-  // GET /api/business/consumptions/?user_id=…  (paginado, 10 por página por defecto)
-  // Cada registro: { id, consumed_at, notes, consumption_items: [
-  //   { id, food: "NOMBRE", quantity, serving_unit: "G"|"ML", calories, protein, … } ] }
-  // ======================================================================
 
   async function initFoodIntakeHistoryPage() {
     var tbody = document.getElementById("history-tbody") ||
@@ -806,7 +786,6 @@
     var modal = document.getElementById("history-detail-modal");
     var allRows = [];
 
-    // Registros ocultos mediante borrado lógico visual (localStorage)
     var hiddenStorageKey = "kora_hidden_consumptions_" + userId;
     var hiddenConsumptions = {};
 
@@ -874,7 +853,6 @@
             ? it.food
             : (it.food && it.food.name) || it.food_name || "Alimento";
 
-          // Clave única para poder ocultar cada item individualmente
           var hiddenKey = it.id
             ? "item_" + it.id
             : "consumption_" + rec.id + "_item_" + index;
@@ -982,7 +960,6 @@
         var name = titleCase(item.food_name);
         var qty = formatNum(item.quantity) + " " + item.unit;
 
-        // ---------- Versión tabla ----------
         if (tbody) {
           var tr = document.createElement("tr");
           [
@@ -1014,7 +991,6 @@
           tbody.appendChild(tr);
         }
 
-        // ---------- Versión tarjetas (móvil) ----------
         if (cardsEl) {
           var card = document.createElement("article");
           card.className = "s-history__card";
@@ -1144,21 +1120,99 @@
   }
 
   
+function ageFromDateOfBirth(dob) {
+    if (!dob) return null;
+    var d;
+    try {
+      // YYYY-MM-DD or ISO
+      var s = String(dob).slice(0, 10);
+      var parts = s.split("-");
+      if (parts.length !== 3) return null;
+      d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+    } catch (e) {
+      return null;
+    }
+    if (isNaN(d.getTime())) return null;
+    var today = new Date();
+    var age = today.getFullYear() - d.getFullYear();
+    var m = today.getMonth() - d.getMonth();
+    if (m < 0 || (m === 0 && today.getDate() < d.getDate())) age -= 1;
+    return age >= 0 && age < 150 ? age : null;
+  }
+
+  function formatDobDisplay(dob) {
+    if (!dob) return "—";
+    try {
+      var s = String(dob).slice(0, 10);
+      var parts = s.split("-");
+      if (parts.length !== 3) return s;
+      var d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+      return d.toLocaleDateString("es-MX", {
+        day: "numeric",
+        month: "long",
+        year: "numeric"
+      });
+    } catch (e) {
+      return String(dob).slice(0, 10);
+    }
+  }
+
+  /**
+   * Backend GET /nutritional-profiles/ returns ONE profile object for the
+   * authenticated user (not a list). 404 if none exists.
+   */
+  async function fetchOwnNutritionalProfile() {
+    if (!window.KoraApi || !KoraApi.listNutritionalProfiles) return null;
+    try {
+      var data = await KoraApi.listNutritionalProfiles();
+      if (!data) return null;
+      // Envelope { success, data: {…} }
+      if (data.data && !Array.isArray(data.data) && data.data.id) return data.data;
+      // Direct profile object
+      if (data.id && (data.sex != null || data.weight != null || data.height != null)) {
+        return data;
+      }
+      // Legacy list shapes
+      var list = KoraApi.asList(data);
+      return list.length ? list[0] : null;
+    } catch (err) {
+      if (err && err.status === 404) return null;
+      throw err;
+    }
+  }
+
   async function initAccountSettingsPage() {
     var nameEl = document.getElementById("account-name");
     var emailEl = document.getElementById("account-email");
-    if (!nameEl && !emailEl) return;
+    var dobEl = document.getElementById("account-dob");
+    var ageEl = document.getElementById("profile-age");
+    var formProfile = document.getElementById("form-perfil-nutricional");
+    if (!nameEl && !emailEl && !formProfile && !document.getElementById("section-restrictions")) {
+      return;
+    }
     if (!window.KoraApi) return;
 
+    // Require auth first when possible
+    if (window.KoraSession && typeof KoraSession.requireAuth === "function") {
+      try {
+        var ok = await KoraSession.requireAuth();
+        if (!ok) return;
+      } catch (e) {
+        console.warn("Auth ajustes:", e);
+      }
+    }
+
     var user = KoraApi.getUser() || {};
+    var userId = user.user_id || user.id || null;
     var displayName = [user.first_name, user.last_name].filter(Boolean).join(" ").trim();
     var displayEmail = user.email || "";
+    var dateOfBirth = user.date_of_birth || null;
 
     if (nameEl && displayName) nameEl.textContent = displayName;
     if (emailEl && displayEmail) emailEl.textContent = displayEmail;
 
     try {
-      var detailResp = await KoraApi.getUserDetail(user.user_id || user.id);
+      var detailResp = await KoraApi.getUserDetail(userId);
       var detail = (detailResp && detailResp.data) || detailResp || {};
       if (detail.email) {
         displayEmail = detail.email;
@@ -1172,25 +1226,829 @@
         displayName = fullName;
         if (nameEl) nameEl.textContent = displayName;
       }
-      if (displayEmail || fullName) {
-        KoraApi.setSession(
-          Object.assign({}, user, {
-            email: displayEmail || user.email,
-            first_name: detail.first_name || user.first_name,
-            last_name: detail.last_name || user.last_name
-          }),
-          null,
-          null
-        );
+      if (detail.date_of_birth) {
+        dateOfBirth = detail.date_of_birth;
       }
+      if (dobEl) dobEl.textContent = formatDobDisplay(dateOfBirth);
+      if (ageEl) {
+        var age = ageFromDateOfBirth(dateOfBirth);
+        ageEl.value = age != null ? age : "";
+        ageEl.readOnly = true;
+        ageEl.title = dateOfBirth
+          ? "Calculada desde tu fecha de nacimiento"
+          : "No hay fecha de nacimiento en la cuenta";
+      }
+      KoraApi.setSession(
+        Object.assign({}, user, {
+          email: displayEmail || user.email,
+          first_name: detail.first_name || user.first_name,
+          last_name: detail.last_name || user.last_name,
+          date_of_birth: dateOfBirth || user.date_of_birth
+        }),
+        null,
+        null
+      );
     } catch (err) {
       console.warn("No se pudieron cargar los datos de cuenta:", err.message || err);
       if (nameEl && !String(nameEl.textContent || "").trim()) nameEl.textContent = "—";
       if (emailEl && !String(emailEl.textContent || "").trim()) emailEl.textContent = "—";
+      if (dobEl) dobEl.textContent = formatDobDisplay(dateOfBirth);
+      if (ageEl && dateOfBirth) {
+        var ageCached = ageFromDateOfBirth(dateOfBirth);
+        if (ageCached != null) ageEl.value = ageCached;
+        ageEl.readOnly = true;
+      }
+    }
+
+    var profileId = null;
+    var state = {
+      medical_conditions: [],
+      dietary_preferences: [],
+      restrictions: []
+    };
+
+    function showSettingsMsg(el, text, isError) {
+      if (!el) return;
+      el.textContent = text || "";
+      el.classList.toggle("is-error", !!isError);
+      el.classList.toggle("is-ok", !isError && !!text);
+      el.style.color = isError ? "#c0392b" : "#2e7d32";
+    }
+
+    function typeLabel(t) {
+      if (t === "ALLERGY") return "Alergia";
+      if (t === "UNAVAILABLE") return "No disponible";
+      if (t === "DISLIKE") return "Disgusto";
+      return t || "";
+    }
+
+    function renderChips(listId, items, kind) {
+      var list = document.getElementById(listId);
+      if (!list) return;
+      list.innerHTML = "";
+      (items || []).forEach(function (item, idx) {
+        var chip = document.createElement("span");
+        chip.className = "chip";
+        var label = item.name || "";
+        if (kind === "restriction" && item.type) {
+          label = typeLabel(item.type) + ": " + label;
+        }
+        chip.textContent = label;
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "chip__remove";
+        btn.setAttribute("aria-label", "Quitar");
+        btn.textContent = "×";
+        btn.addEventListener("click", function () {
+          items.splice(idx, 1);
+          renderChips(listId, items, kind);
+        });
+        chip.appendChild(btn);
+        list.appendChild(chip);
+      });
+    }
+
+    try {
+      var p = await fetchOwnNutritionalProfile();
+      if (p) {
+        profileId = p.id;
+        var sexEl = document.getElementById("profile-sex");
+        var weightEl = document.getElementById("profile-weight");
+        var heightEl = document.getElementById("profile-height");
+        var activityEl = document.getElementById("profile-activity");
+        if (sexEl) sexEl.value = p.sex || "";
+        if (weightEl) weightEl.value = p.weight != null ? p.weight : "";
+        if (heightEl) heightEl.value = cmFromMeters(p.height);
+        if (activityEl) activityEl.value = p.activity_level || "";
+
+        try {
+          sessionStorage.setItem(
+            "kora_nutritional_profile",
+            JSON.stringify({
+              id: profileId,
+              user_id: userId,
+              sex: p.sex,
+              weight: p.weight,
+              height: p.height,
+              activity_level: p.activity_level,
+              age: ageFromDateOfBirth(dateOfBirth)
+            })
+          );
+        } catch (e) {}
+
+        state.medical_conditions = (p.medical_conditions || []).map(function (m) {
+          return {
+            id: m.id,
+            name: m.name,
+            description: m.description || "Sin descripción"
+          };
+        });
+        state.dietary_preferences = (p.dietary_preferences || []).map(function (d) {
+          return {
+            id: d.id,
+            name: d.name,
+            description: d.description || "Sin descripción"
+          };
+        });
+        state.restrictions = (p.restrictions || []).map(function (r) {
+          return {
+            id: r.id,
+            name: r.name,
+            description: r.description || "Sin descripción",
+            type: r.type || (r.restriction && r.restriction.type) || "ALLERGY"
+          };
+        });
+        renderChips("medical-list", state.medical_conditions, "medical");
+        renderChips("preferences-list", state.dietary_preferences, "preference");
+        renderChips("restrictions-list", state.restrictions, "restriction");
+      }
+    } catch (err) {
+      console.warn("Perfil nutricional:", err.message || err);
+    }
+
+    // Basic profile form submit
+    if (formProfile) {
+      formProfile.addEventListener("submit", async function (e) {
+        e.preventDefault();
+        var msgEl = document.getElementById("profile-message");
+        var heightCm = parseFloat(document.getElementById("profile-height").value);
+        var payload = {
+          sex: document.getElementById("profile-sex").value,
+          weight: document.getElementById("profile-weight").value,
+          height: String(metersFromCm(heightCm)),
+          activity_level: document.getElementById("profile-activity").value
+        };
+        // Age is derived from Identity date_of_birth — not stored on profile
+
+        try {
+          var saved;
+          if (profileId) {
+            saved = await KoraApi.updateNutritionalProfile(profileId, payload);
+          } else {
+            // Backend assigns user_id from the JWT — do NOT send user_id
+            saved = await KoraApi.createNutritionalProfile(payload);
+            var savedObj = (saved && saved.data) || saved || {};
+            profileId = savedObj.id || null;
+          }
+          var src = (saved && saved.data) || saved || {};
+          if (src.id) profileId = src.id;
+
+          try {
+            sessionStorage.setItem(
+              "kora_nutritional_profile",
+              JSON.stringify({
+                id: profileId,
+                user_id: userId,
+                sex: payload.sex,
+                weight: payload.weight,
+                height: payload.height,
+                activity_level: payload.activity_level,
+                age: ageFromDateOfBirth(dateOfBirth),
+                height_cm: heightCm
+              })
+            );
+          } catch (err) {}
+
+          showSettingsMsg(msgEl, "Perfil guardado correctamente.", false);
+        } catch (err) {
+          showSettingsMsg(msgEl, err.message || "No se pudo guardar el perfil.", true);
+        }
+      });
+    }
+
+    // Add restriction
+    var formRest = document.getElementById("form-add-restriction");
+    if (formRest) {
+      formRest.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var type = document.getElementById("restriction-type").value;
+        var name = (document.getElementById("restriction-name").value || "").trim();
+        var desc =
+          (document.getElementById("restriction-desc").value || "").trim() ||
+          "Sin descripción";
+        if (!name) return;
+        state.restrictions.push({ name: name, description: desc, type: type });
+        renderChips("restrictions-list", state.restrictions, "restriction");
+        formRest.reset();
+        document.getElementById("restriction-type").value = "ALLERGY";
+        document.getElementById("restriction-desc").value = "Sin descripción";
+      });
+    }
+
+    // Add medical
+    var formMed = document.getElementById("form-add-medical");
+    if (formMed) {
+      formMed.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var name = (document.getElementById("medical-name").value || "").trim();
+        var desc =
+          (document.getElementById("medical-desc").value || "").trim() ||
+          "Sin descripción";
+        if (!name) return;
+        state.medical_conditions.push({ name: name, description: desc });
+        renderChips("medical-list", state.medical_conditions, "medical");
+        formMed.reset();
+        document.getElementById("medical-desc").value = "Sin descripción";
+      });
+    }
+
+    // Add preference
+    var formPref = document.getElementById("form-add-preference");
+    if (formPref) {
+      formPref.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var name = (document.getElementById("preference-name").value || "").trim();
+        var desc =
+          (document.getElementById("preference-desc").value || "").trim() ||
+          "Sin descripción";
+        if (!name) return;
+        state.dietary_preferences.push({ name: name, description: desc });
+        renderChips("preferences-list", state.dietary_preferences, "preference");
+        formPref.reset();
+        document.getElementById("preference-desc").value = "Sin descripción";
+      });
+    }
+
+    // Persist complementary arrays via profile update
+    var btnComp = document.getElementById("btn-save-complementary");
+    if (btnComp) {
+      btnComp.addEventListener("click", async function () {
+        var msgEl = document.getElementById("complementary-message");
+        if (!profileId) {
+          showSettingsMsg(
+            msgEl,
+            "Primero guarda tu perfil nutricional básico (sexo, peso, altura y actividad).",
+            true
+          );
+          return;
+        }
+        var payload = {
+          medical_conditions: state.medical_conditions.map(function (m) {
+            var o = { name: m.name, description: m.description || "Sin descripción" };
+            if (m.id) o.id = m.id;
+            return o;
+          }),
+          dietary_preferences: state.dietary_preferences.map(function (d) {
+            var o = { name: d.name, description: d.description || "Sin descripción" };
+            if (d.id) o.id = d.id;
+            return o;
+          }),
+          restrictions: state.restrictions.map(function (r) {
+            var o = {
+              name: r.name,
+              description: r.description || "Sin descripción",
+              type: r.type || "ALLERGY"
+            };
+            if (r.id) o.id = r.id;
+            return o;
+          })
+        };
+        btnComp.disabled = true;
+        try {
+          var saved = await KoraApi.updateNutritionalProfile(profileId, payload);
+          var src = (saved && saved.data) || saved || {};
+          if (src.medical_conditions) {
+            state.medical_conditions = src.medical_conditions.map(function (m) {
+              return {
+                id: m.id,
+                name: m.name,
+                description: m.description || "Sin descripción"
+              };
+            });
+          }
+          if (src.dietary_preferences) {
+            state.dietary_preferences = src.dietary_preferences.map(function (d) {
+              return {
+                id: d.id,
+                name: d.name,
+                description: d.description || "Sin descripción"
+              };
+            });
+          }
+          if (src.restrictions) {
+            state.restrictions = src.restrictions.map(function (r) {
+              return {
+                id: r.id,
+                name: r.name,
+                description: r.description || "Sin descripción",
+                type: r.type || (r.restriction && r.restriction.type) || "ALLERGY"
+              };
+            });
+          }
+          renderChips("medical-list", state.medical_conditions, "medical");
+          renderChips("preferences-list", state.dietary_preferences, "preference");
+          renderChips("restrictions-list", state.restrictions, "restriction");
+          showSettingsMsg(msgEl, "Alergias, condiciones y preferencias guardadas.", false);
+        } catch (err) {
+          showSettingsMsg(msgEl, err.message || "No se pudo guardar.", true);
+        } finally {
+          btnComp.disabled = false;
+        }
+      });
     }
   }
 
-  
+  function formatNum(n) {
+    var x = Number(n);
+    if (isNaN(x)) return "—";
+    return Math.round(x * 10) / 10;
+  }
+
+  function isoDate(d) {
+    var y = d.getFullYear();
+    var m = String(d.getMonth() + 1).padStart(2, "0");
+    var day = String(d.getDate()).padStart(2, "0");
+    return y + "-" + m + "-" + day;
+  }
+
+  function startOfDay(d) {
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  }
+
+  function daysAgo(n) {
+    var d = new Date();
+    d.setDate(d.getDate() - n);
+    return startOfDay(d);
+  }
+
+  function greetingDateLabel() {
+    try {
+      return new Date().toLocaleDateString("es-MX", {
+        weekday: "long",
+        day: "numeric",
+        month: "long"
+      });
+    } catch (e) {
+      return isoDate(new Date());
+    }
+  }
+
+  function setText(id, value) {
+    var el = document.getElementById(id);
+    if (el) el.textContent = value;
+  }
+
+  function extractItemsFromConsumptions(records) {
+    var out = [];
+    var byId = window.KoraNutritionCatalog || {};
+    var byName = window.KoraNutritionCatalogByName || {};
+
+    function normName(s) {
+      return String(s || "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, " ")
+        .trim();
+    }
+
+    function categoryFromCatalogFood(food) {
+      if (!food) return null;
+      if (typeof food.category === "string" && food.category) return food.category;
+      if (food.category && food.category.name) return food.category.name;
+      if (food.category_name) return food.category_name;
+      return null;
+    }
+
+    function resolveCategory(it, foodName) {
+      if (it.category_name) return it.category_name;
+      if (typeof it.category === "string" && it.category) return it.category;
+      if (it.category && it.category.name) return it.category.name;
+
+      if (it.food && typeof it.food === "object") {
+        var c = categoryFromCatalogFood(it.food);
+        if (c) return c;
+        if (it.food.id && byId[it.food.id]) {
+          c = categoryFromCatalogFood(byId[it.food.id]);
+          if (c) return c;
+        }
+      }
+      if (it.food_id && byId[it.food_id]) {
+        var c2 = categoryFromCatalogFood(byId[it.food_id]);
+        if (c2) return c2;
+      }
+      var key = normName(foodName);
+      if (key && byName[key]) {
+        var c3 = categoryFromCatalogFood(byName[key]);
+        if (c3) return c3;
+      }
+      return "Sin categoría";
+    }
+
+    (records || []).forEach(function (rec) {
+      var when = rec.consumed_at || rec.created_at;
+      var items = rec.consumption_items || rec.items || [];
+      if (!items.length) {
+        out.push({
+          name: rec.notes || "Consumo",
+          calories: rec.calories || 0,
+          category:
+            (rec.category && (rec.category.name || rec.category)) ||
+            rec.category_name ||
+            "Sin categoría",
+          when: when,
+          recordId: rec.id
+        });
+        return;
+      }
+      items.forEach(function (it) {
+        var foodName =
+          typeof it.food === "string"
+            ? it.food
+            : (it.food && it.food.name) || it.food_name || it.name || "Alimento";
+
+        var cals = it.calories;
+        if (cals == null && Array.isArray(it.nutrients)) {
+          var calN = it.nutrients.find(function (n) {
+            return (n.nutrient_type || n.type) === "CALORIES";
+          });
+          cals = calN ? calN.value || calN.amount : 0;
+        }
+
+        out.push({
+          name: foodName,
+          calories: Number(cals) || 0,
+          category: resolveCategory(it, foodName),
+          when: when,
+          recordId: rec.id,
+          quantity: it.quantity,
+          unit:
+            it.serving_unit ||
+            (it.food && typeof it.food === "object" ? it.food.serving_unit : null) ||
+            ""
+        });
+      });
+    });
+    return out;
+  }
+
+  function computeStreak(dateSet) {
+    var streak = 0;
+    var cursor = startOfDay(new Date());
+    while (dateSet.has(isoDate(cursor))) {
+      streak += 1;
+      cursor.setDate(cursor.getDate() - 1);
+    }
+    return streak;
+  }
+
+  function setRingProgress(pct) {
+    var ring = document.getElementById("cal-ring");
+    if (!ring) return;
+    var C = 2 * Math.PI * 52; // ~326.73
+    var p = Math.max(0, Math.min(100, pct || 0));
+    ring.style.strokeDasharray = String(C);
+    ring.style.strokeDashoffset = String(C * (1 - p / 100));
+  }
+
+  var _catChart = null;
+  var _actChart = null;
+
+  function destroyChart(ch) {
+    if (ch && typeof ch.destroy === "function") {
+      try { ch.destroy(); } catch (e) {}
+    }
+  }
+
+  function renderCategoryChart(counts) {
+    var canvas = document.getElementById("chart-categories");
+    var empty = document.getElementById("chart-categories-empty");
+    if (!canvas || typeof Chart === "undefined") {
+      if (empty) empty.hidden = false;
+      return;
+    }
+    var labels = Object.keys(counts);
+    var values = labels.map(function (k) { return counts[k]; });
+    if (!labels.length) {
+      if (empty) empty.hidden = false;
+      destroyChart(_catChart);
+      _catChart = null;
+      return;
+    }
+    if (empty) empty.hidden = true;
+    destroyChart(_catChart);
+    var colors = [
+      "#c93f1d", "#1b381d", "#595968", "#aa112e", "#365902",
+      "#D97904", "#544d48", "#92877d", "#2a2724", "#7d746b"
+    ];
+    _catChart = new Chart(canvas, {
+      type: "doughnut",
+      data: {
+        labels: labels,
+        datasets: [{
+          data: values,
+          backgroundColor: labels.map(function (_, i) { return colors[i % colors.length]; }),
+          borderWidth: 0
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: {
+            position: "bottom",
+            labels: { boxWidth: 12, padding: 12, font: { size: 11 } }
+          }
+        },
+        cutout: "58%"
+      }
+    });
+  }
+
+  function renderActivityChart(dayMap, days) {
+    var canvas = document.getElementById("chart-activity");
+    var empty = document.getElementById("chart-activity-empty");
+    if (!canvas || typeof Chart === "undefined") {
+      if (empty) empty.hidden = false;
+      return;
+    }
+    var labels = [];
+    var values = [];
+    for (var i = days - 1; i >= 0; i--) {
+      var d = daysAgo(i);
+      var key = isoDate(d);
+      labels.push(
+        d.toLocaleDateString("es-MX", { weekday: "short", day: "numeric" })
+      );
+      values.push(dayMap[key] || 0);
+    }
+    var hasData = values.some(function (v) { return v > 0; });
+    if (!hasData) {
+      if (empty) empty.hidden = false;
+      destroyChart(_actChart);
+      _actChart = null;
+    } else if (empty) {
+      empty.hidden = true;
+    }
+    destroyChart(_actChart);
+    _actChart = new Chart(canvas, {
+      type: "bar",
+      data: {
+        labels: labels,
+        datasets: [{
+          label: "Registros",
+          data: values,
+          backgroundColor: values.map(function (v) {
+            return v > 0 ? "#c93f1d" : "#f1ece8";
+          }),
+          borderRadius: 6,
+          maxBarThickness: 28
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { grid: { display: false }, ticks: { font: { size: 10 } } },
+          y: {
+            beginAtZero: true,
+            ticks: { stepSize: 1, font: { size: 10 } },
+            grid: { color: "rgba(0,0,0,0.04)" }
+          }
+        }
+      }
+    });
+  }
+
+  function renderStreakStrip(dateSet, days) {
+    var strip = document.getElementById("streak-strip");
+    if (!strip) return;
+    strip.innerHTML = "";
+    var todayKey = isoDate(new Date());
+    for (var i = days - 1; i >= 0; i--) {
+      var d = daysAgo(i);
+      var key = isoDate(d);
+      var cell = document.createElement("div");
+      cell.className = "dash-streak-day";
+      if (dateSet.has(key)) cell.classList.add("is-logged");
+      if (key === todayKey) cell.classList.add("is-today");
+      cell.title = key;
+      cell.textContent = String(d.getDate());
+      strip.appendChild(cell);
+    }
+  }
+
+  function renderRecentFeed(items) {
+    var list = document.getElementById("recent-consumptions");
+    if (!list) return;
+    list.innerHTML = "";
+    if (!items.length) {
+      var empty = document.createElement("li");
+      empty.className = "dash-feed__empty";
+      empty.id = "empty-state";
+      empty.textContent = "Aún no has registrado ningún consumo. ¡Empieza ahora!";
+      list.appendChild(empty);
+      return;
+    }
+    items.slice(0, 8).forEach(function (it) {
+      var li = document.createElement("li");
+      li.className = "dash-feed__item";
+      var icon = document.createElement("div");
+      icon.className = "dash-feed__icon";
+      icon.textContent = "🍽️";
+      var body = document.createElement("div");
+      body.className = "dash-feed__body";
+      var title = document.createElement("div");
+      title.className = "dash-feed__title";
+      title.textContent = it.name;
+      var meta = document.createElement("div");
+      meta.className = "dash-feed__meta";
+      var whenStr = "";
+      try {
+        whenStr = it.when
+          ? new Date(it.when).toLocaleString("es-MX", {
+              day: "numeric",
+              month: "short",
+              hour: "2-digit",
+              minute: "2-digit"
+            })
+          : "";
+      } catch (e) {
+        whenStr = it.when || "";
+      }
+      meta.textContent = [it.category, whenStr].filter(Boolean).join(" · ");
+      body.appendChild(title);
+      body.appendChild(meta);
+      var kcal = document.createElement("div");
+      kcal.className = "dash-feed__kcal";
+      kcal.textContent = formatNum(it.calories) + " kcal";
+      li.appendChild(icon);
+      li.appendChild(body);
+      li.appendChild(kcal);
+      list.appendChild(li);
+    });
+  }
+
+  async function initMainPanelPage() {
+    // Dedicated module owns the dashboard when present
+    if (window.KoraMainPanel) {
+      return;
+    }
+    // Detect dashboard by unique elements
+    if (!document.getElementById("cal-ring") && !document.getElementById("kpi-streak")) {
+      return;
+    }
+    if (!window.KoraApi) return;
+
+    var user = KoraApi.getUser() || {};
+    var userId = user.user_id || user.id || null;
+    var name =
+      [user.first_name, user.last_name].filter(Boolean).join(" ").trim() ||
+      (user.email ? user.email.split("@")[0] : "usuario");
+    setText("dash-user-name", name);
+    setText("dash-date", greetingDateLabel());
+
+    var today = isoDate(new Date());
+    var from30 = isoDate(daysAgo(29));
+    var from14 = isoDate(daysAgo(13));
+
+    // Progress for today
+    var progress = null;
+    try {
+      progress = await KoraApi.getNutritionalProgress({
+        start_date: today,
+        end_date: today
+      });
+    } catch (err) {
+      console.warn("Progress hoy:", err.message || err);
+    }
+
+    var consumed = (progress && (progress.consumed || progress.totals)) || {};
+    var target = (progress && (progress.target || progress.goals)) || {};
+    // progress payload shape: { consumed: {calories: ".."}, target: {...}, progress: {calories: {percentage}} }
+    if (progress && progress.progress && !progress.consumed) {
+      // fallback already handled
+    }
+
+    function num(v) {
+      var n = Number(v);
+      return isNaN(n) ? 0 : n;
+    }
+
+    var cal = num(consumed.calories);
+    var calGoal = num(target.calories) || 2000;
+    var prot = num(consumed.protein);
+    var protGoal = num(target.protein);
+    var carbs = num(consumed.carbohydrates);
+    var carbsGoal = num(target.carbohydrates);
+    var fat = num(consumed.fat);
+    var fatGoal = num(target.fat);
+
+    setText("calories-consumed", formatNum(cal));
+    setText("calories-goal", formatNum(calGoal));
+    setText("protein-consumed", formatNum(prot));
+    setText("protein-goal", formatNum(protGoal) || "—");
+    setText("carbs-consumed", formatNum(carbs));
+    setText("carbs-goal", formatNum(carbsGoal) || "—");
+    setText("fat-consumed", formatNum(fat));
+    setText("fat-goal", formatNum(fatGoal) || "—");
+    setText("kpi-goal-kcal", formatNum(calGoal));
+
+    var pct = calGoal > 0 ? Math.min(100, Math.round((cal / calGoal) * 100)) : 0;
+    setRingProgress(pct);
+    setText("calories-progress-label", pct + "% de tu meta diaria");
+    setText("today-badge", cal > 0 ? "En curso" : "Sin registros");
+
+    function setBar(id, value, goal) {
+      var el = document.getElementById(id);
+      if (!el) return;
+      var p = goal > 0 ? Math.min(100, (value / goal) * 100) : 0;
+      el.style.width = p + "%";
+    }
+    setBar("protein-bar", prot, protGoal);
+    setBar("carbs-bar", carbs, carbsGoal);
+    setBar("fat-bar", fat, fatGoal);
+
+    // Consumptions for charts / streak / feed
+    // Backend REQUIRES user_id; page_size max 100
+    var records = [];
+    try {
+      var cParams = {
+        start_date: from30,
+        end_date: today,
+        page_size: 100,
+        ordering: "-consumed_at"
+      };
+      if (userId) cParams.user_id = userId;
+      var cData = await KoraApi.listConsumptions(cParams);
+      records = KoraApi.asList(cData);
+    } catch (err) {
+      try {
+        var cParams2 = { page_size: 100, ordering: "-consumed_at" };
+        if (userId) cParams2.user_id = userId;
+        var cData2 = await KoraApi.listConsumptions(cParams2);
+        records = KoraApi.asList(cData2);
+      } catch (e2) {
+        console.warn("Consumos:", e2.message || e2);
+      }
+    }
+
+    var flatItems = extractItemsFromConsumptions(records);
+
+    // Date set of days with at least one record
+    var dateSet = new Set();
+    var dayCountMap = {}; // date -> number of records
+    records.forEach(function (rec) {
+      var when = rec.consumed_at || rec.created_at;
+      if (!when) return;
+      var key = String(when).slice(0, 10);
+      dateSet.add(key);
+      dayCountMap[key] = (dayCountMap[key] || 0) + 1;
+    });
+
+    var streak = computeStreak(dateSet);
+    setText("kpi-streak", String(streak));
+    setText(
+      "kpi-streak-hint",
+      streak > 0
+        ? (streak === 1 ? "¡Buen comienzo!" : "¡Sigue así!")
+        : "Empieza a registrar hoy"
+    );
+
+    var logged30 = 0;
+    for (var i = 0; i < 30; i++) {
+      if (dateSet.has(isoDate(daysAgo(i)))) logged30 += 1;
+    }
+    setText("kpi-days-logged", String(logged30));
+
+    // Average kcal last 7 days with data
+    var kcalByDay = {};
+    flatItems.forEach(function (it) {
+      if (!it.when) return;
+      var key = String(it.when).slice(0, 10);
+      kcalByDay[key] = (kcalByDay[key] || 0) + (Number(it.calories) || 0);
+    });
+    var last7Keys = [];
+    for (var j = 0; j < 7; j++) {
+      var k = isoDate(daysAgo(j));
+      if (kcalByDay[k] != null) last7Keys.push(k);
+    }
+    var avg = 0;
+    if (last7Keys.length) {
+      avg =
+        last7Keys.reduce(function (s, k) {
+          return s + kcalByDay[k];
+        }, 0) / last7Keys.length;
+    }
+    setText("kpi-avg-kcal", last7Keys.length ? formatNum(avg) : "—");
+
+    // Categories aggregation
+    var catCounts = {};
+    flatItems.forEach(function (it) {
+      var c = it.category || "Sin categoría";
+      catCounts[c] = (catCounts[c] || 0) + 1;
+    });
+    renderCategoryChart(catCounts);
+    renderActivityChart(dayCountMap, 14);
+    renderStreakStrip(dateSet, 14);
+
+    // Recent feed: sort by when desc
+    flatItems.sort(function (a, b) {
+      return String(b.when || "").localeCompare(String(a.when || ""));
+    });
+    renderRecentFeed(flatItems);
+  }
 
   // ---------- Requirements & Goals ----------
   async function getRequirements(params) {
@@ -1237,13 +2095,11 @@
     var userId = getUserId();
     var progress = null;
     var consumptions = [];
+    var today = isoDate(new Date());
     try {
-      var endD = new Date();
-      var startD = new Date();
-      startD.setDate(endD.getDate() - 6);
       progress = await KoraApi.getNutritionalProgress({
-        start_date: localDateStr(startD),
-        end_date: localDateStr(endD)
+        start_date: today,
+        end_date: today
       });
     } catch (e) { console.warn(e); }
     try {
@@ -1258,7 +2114,6 @@
   }
 
   async function openConsumptionDetail(consumptionId) {
-    // Best effort: list and find, or use a dedicated GET if available later
     var data = await KoraApi.listConsumptions({ id: consumptionId });
     var list = KoraApi.asList(data);
     return list.find(function (c) { return String(c.id) === String(consumptionId); }) || list[0] || null;
@@ -1280,7 +2135,6 @@
 
   function renderNutrientProgress(container, progressData) {
     if (!container) return;
-    // Simple text rendering; real charts can be added later
     container.innerHTML = "";
     if (!progressData) {
       container.textContent = "Sin datos de progreso.";
@@ -1304,7 +2158,9 @@
     openConsumptionDetail: openConsumptionDetail,
     updateConsumption: updateConsumption,
     loadSummaryByDateRange: loadSummaryByDateRange,
-    renderNutrientProgress: renderNutrientProgress
+    renderNutrientProgress: renderNutrientProgress,
+    initMainPanelPage: initMainPanelPage,
+    initAccountSettingsPage: initAccountSettingsPage
   });
 
   document.addEventListener("DOMContentLoaded", function () {
@@ -1313,5 +2169,6 @@
     initFoodIntakeHistoryPage();
     initNutritionalSummaryPage();
     initAccountSettingsPage();
+    initMainPanelPage();
   });
 })();
