@@ -123,6 +123,7 @@ class NutritionalProfileView(APIView):
             status=200
         )
 
+        
     def post(self, request):
         if "user_id" in request.data:
             raise ValidationError({
@@ -155,9 +156,9 @@ class NutritionalProfileView(APIView):
         serializer.is_valid(raise_exception=True)
 
         with transaction.atomic():
-            profile = serializer.save(user_id=user_uuid)
+            # Usar el identificador del usuario autenticado.
+            profile = serializer.save(user_id=user_id)
 
-            # Record successful nutritional profile creation.
             record_activity_event(
                 event=NUTRITIONAL_PROFILE_CREATED,
                 actor_id=request.user.user_id,
@@ -172,6 +173,7 @@ class NutritionalProfileView(APIView):
                 serializer.data,
                 status=201
             )
+
 
 
 class NutritionalProfileDetailView(APIView):

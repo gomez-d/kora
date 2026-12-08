@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Kora | Panel principal</title>
+    <title>Kora | Inicio</title>
     <script>
         document.documentElement.classList.remove('no-js');
         document.documentElement.classList.add('js');
@@ -12,128 +12,185 @@
     <link rel="stylesheet" href="../css/styles.css">
     <link rel="stylesheet" href="../css/main-screen.css">
     <link rel="stylesheet" href="../css/header-kora.css">
+    <link rel="stylesheet" href="../css/dashboard-kora.css">
     <link rel="icon" type="image/png" sizes="32x32" href="../images/k.svg">
-<style>
-    html {
-        visibility: hidden;
-    }
-</style> 
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js" defer></script>
+    <style>html { visibility: hidden; }</style>
 </head>
-<body>
+<body class="page-dashboard">
     <div id="kora-alerts" aria-live="polite"></div>
-        <header class="kora-header">
-            <div class="kora-header__inner">
 
-            
-
-                
-                <nav class="kora-header__nav kora-header__nav--left">
-                    <a href="main_panel.html">INICIO</a>
-                    <a href="food_catalog.html">CATALOGO</a>
-                    <a href="food_intake.html">CONSUMO</a>
-                </nav>
-
-                
-                <div class="kora-header__brand">
-                    <a href="#">
-                        <span class="kora-header__brand-text">KORA</span>
-                    </a>
-                </div>
-
-                
-                <nav class="kora-header__nav kora-header__nav--right">
-                    <a href="food_intake_history.html">HISTORIAL</a>
-                    <a href="account_settings.html">AJUSTES</a>
-                </nav>
-
-                
-        
-
+    <header class="kora-header">
+        <div class="kora-header__inner">
+            <nav class="kora-header__nav kora-header__nav--left">
+                <a href="main_panel.html" class="is-active">INICIO</a>
+                <a href="food_catalog.html">CATALOGO</a>
+                <a href="food_intake.html">CONSUMO</a>
+            </nav>
+            <div class="kora-header__brand">
+                <a href="main_panel.html"><span class="kora-header__brand-text">KORA</span></a>
             </div>
-        </header>
+            <nav class="kora-header__nav kora-header__nav--right">
+                <a href="food_intake_history.html">HISTORIAL</a>
+                <a href="account_settings.html">AJUSTES</a>
+            </nav>
+        </div>
+    </header>
 
-        <article class="s-content s-content--main">
-            <section class="s-panel">
-                <div class="s-panel__container">
-                    <header class="s-panel__header">
-                        <h1 class="s-panel__title">¡Hola! Tu resumen de hoy</h1>
-                        <p class="s-panel__subtitle">Nutrirse es un acto de amor propio.</p>
-                    </header>
+    <main class="dash">
+        <!-- HERO -->
+        <section class="dash-hero">
+            <div class="dash-hero__content">
+                <p class="dash-hero__eyebrow" id="dash-date">—</p>
+                <h1 class="dash-hero__title">
+                    Hola, <span id="dash-user-name">usuario</span>
+                </h1>
+            </div>
+        </section>
 
-                    <div class="s-panel__summary">
-                        <div class="s-panel__card s-panel__card--calories">
-                            <h3 >Calorías consumidas</h3>
-                            <div class="s-panel__value">
-                                <span id="calories-consumed">—</span>
-                                <small>de <span id="calories-goal">—</span> kcal</small>
-                            </div>
-                            <div class="s-panel__progress">
-                                <div class="s-panel__progress-bar" id="calories-progress-bar" style="width:0%"></div>
-                            </div>
-                            <span class="s-panel__progress-label" id="calories-progress-label">0%</span>
-                        </div>
+        <!-- KPI STRIP -->
+        <section class="dash-kpis" aria-label="Indicadores clave">
+            <article class="dash-kpi dash-kpi--streak">
+                <div class="dash-kpi__body">
+                    <span class="dash-kpi__label">Racha actual</span>
+                    <strong class="dash-kpi__value"><span id="kpi-streak">0</span> días</strong>
+                    <span class="dash-kpi__hint" id="kpi-streak-hint">Empieza a registrar hoy</span>
+                </div>
+            </article>
+            <article class="dash-kpi">
+                <div class="dash-kpi__body">
+                    <span class="dash-kpi__label">Días con registro (30d)</span>
+                    <strong class="dash-kpi__value"><span id="kpi-days-logged">0</span></strong>
+                    <span class="dash-kpi__hint">de los últimos 30 días</span>
+                </div>
+            </article>
+            <article class="dash-kpi">
+                <div class="dash-kpi__body">
+                    <span class="dash-kpi__label">Promedio kcal / día</span>
+                    <strong class="dash-kpi__value"><span id="kpi-avg-kcal">—</span></strong>
+                    <span class="dash-kpi__hint">últimos 7 días con datos</span>
+                </div>
+            </article>
+            <article class="dash-kpi">
+                <div class="dash-kpi__body">
+                    <span class="dash-kpi__label">Meta de hoy</span>
+                    <strong class="dash-kpi__value"><span id="kpi-goal-kcal">—</span> kcal</strong>
+                    <span class="dash-kpi__hint" id="kpi-goal-hint">según tu objetivo activo</span>
+                </div>
+            </article>
+        </section>
 
-                        <div class="s-panel__card">
-                            <h3>Proteína</h3>
-                            <div class="s-panel__value">
-                                <span id="protein-consumed">—</span>
-                                <small>g</small>
-                            </div>
-                        </div>
-                        <div class="s-panel__card">
-                            <h3>Carbohidratos</h3>
-                            <div class="s-panel__value">
-                                <span id="carbs-consumed">—</span>
-                                <small>g</small>
-                            </div>
-                        </div>
-                        <div class="s-panel__card">
-                            <h3>Grasas</h3>
-                            <div class="s-panel__value">
-                                <span id="fat-consumed">—</span>
-                                <small>g</small>
-                            </div>
+        <!-- TODAY + CHARTS -->
+        <section class="dash-grid">
+            <!-- Calories / macros today -->
+            <article class="dash-card dash-card--today">
+                <header class="dash-card__head">
+                    <h2>Hoy</h2>
+                    <span class="dash-card__badge" id="today-badge">Cargando…</span>
+                </header>
+                <div class="dash-today">
+                    <div class="dash-ring-wrap">
+                        <svg class="dash-ring" viewBox="0 0 120 120" aria-hidden="true">
+                            <circle class="dash-ring__track" cx="60" cy="60" r="52" />
+                            <circle class="dash-ring__progress" id="cal-ring" cx="60" cy="60" r="52"
+                                stroke-dasharray="326.73" stroke-dashoffset="326.73" />
+                        </svg>
+                        <div class="dash-ring__center">
+                            <span class="dash-ring__value" id="calories-consumed">—</span>
+                            <span class="dash-ring__unit">kcal</span>
+                            <span class="dash-ring__of">de <span id="calories-goal">—</span></span>
                         </div>
                     </div>
-
-                    <div class="s-panel__actions">
-                        <a href="food_intake.html" class="s-panel__btn s-panel__btn--primary">
-                            Registrar alimento
-                        </a>
-                        <a href="food_catalog.html" class="s-panel__btn s-panel__btn--secondary">
-                            Ver catálogo
-                        </a>
-                    </div>
-
-                    <div class="s-panel__section">
-                        <h2>Últimos consumos</h2>
-                        <div id="recent-consumptions" class="s-panel__list">
-                            <div class="s-panel__empty" id="empty-state">
-                                <p>Aún no has registrado ningún consumo hoy.</p>
+                    <div class="dash-macros">
+                        <div class="dash-macro">
+                            <div class="dash-macro__top">
+                                <span>Proteína</span>
+                                <strong><span id="protein-consumed">—</span> g</strong>
                             </div>
+                            <div class="dash-macro__bar"><div id="protein-bar" style="width:0%"></div></div>
+                            <span class="dash-macro__goal">meta <span id="protein-goal">—</span> g</span>
+                        </div>
+                        <div class="dash-macro">
+                            <div class="dash-macro__top">
+                                <span>Carbohidratos</span>
+                                <strong><span id="carbs-consumed">—</span> g</strong>
+                            </div>
+                            <div class="dash-macro__bar dash-macro__bar--carbs"><div id="carbs-bar" style="width:0%"></div></div>
+                            <span class="dash-macro__goal">meta <span id="carbs-goal">—</span> g</span>
+                        </div>
+                        <div class="dash-macro">
+                            <div class="dash-macro__top">
+                                <span>Grasas</span>
+                                <strong><span id="fat-consumed">—</span> g</strong>
+                            </div>
+                            <div class="dash-macro__bar dash-macro__bar--fat"><div id="fat-bar" style="width:0%"></div></div>
+                            <span class="dash-macro__goal">meta <span id="fat-goal">—</span> g</span>
                         </div>
                     </div>
                 </div>
-            </section>
-        </article>
+                <p class="dash-card__foot" id="calories-progress-label">0% de tu meta diaria</p>
+            </article>
 
-        <footer class="s-footer s-footer--main">
-            <div class="row s-footer__bottom">
-                <div class="column xl-4 lg-12">
-                    <p class="ss-copyright"><span>© Copyright KORA 2026</span></p>
+            <!-- Categories chart -->
+            <article class="dash-card">
+                <header class="dash-card__head">
+                    <h2>Alimentos por categoría</h2>
+                    <span class="dash-card__badge dash-card__badge--muted">últimos 30 días</span>
+                </header>
+                <div class="dash-chart-wrap">
+                    <canvas id="chart-categories" height="220"></canvas>
+                    <div class="dash-chart-empty" id="chart-categories-empty" hidden>
+                        Aún no hay consumos suficientes para graficar.
+                    </div>
                 </div>
-                <div class="s-header__logo s-header__logo--main">
-                    <a class="logo" href="main_panel.html"><img src="../images/logo.svg" alt="Kora"></a>
+            </article>
+
+            <!-- Streak calendar / activity -->
+            <article class="dash-card">
+                <header class="dash-card__head">
+                    <h2>Actividad de registro</h2>
+                    <span class="dash-card__badge dash-card__badge--muted">últimos 14 días</span>
+                </header>
+                <div class="dash-chart-wrap">
+                    <canvas id="chart-activity" height="220"></canvas>
+                    <div class="dash-chart-empty" id="chart-activity-empty" hidden>
+                        Sin registros en este periodo.
+                    </div>
                 </div>
+                <div class="dash-streak-strip" id="streak-strip" aria-label="Calendario de racha"></div>
+            </article>
+
+            <!-- Recent consumptions -->
+            <article class="dash-card dash-card--list">
+                <header class="dash-card__head">
+                    <h2>Últimos consumos</h2>
+                    <a href="food_intake_history.html" class="dash-link">Ver historial →</a>
+                </header>
+                <ul class="dash-feed" id="recent-consumptions">
+                    <li class="dash-feed__empty" id="empty-state">
+                        Aún no has registrado ningún consumo. ¡Empieza ahora!
+                    </li>
+                </ul>
+            </article>
+        </section>
+
+    </main>
+
+    <footer class="s-footer s-footer--main">
+        <div class="row s-footer__bottom">
+            <div class="column xl-4 lg-12">
+                <p class="ss-copyright"><span>© Copyright KORA 2026</span></p>
             </div>
-            <div class="kora-ai-button">
-                <button type="button" id="kora-chat-toggle" title="Habla con Kora AI">
-                    <img src="../images/cora.svg" alt="Kora">
-                </button>
-                
+            <div class="s-header__logo s-header__logo--main">
+                <a class="logo" href="main_panel.html"><img src="../images/logo.svg" alt="Kora"></a>
             </div>
-        </footer>
-    </div>
+        </div>
+        <div class="kora-ai-button">
+            <button type="button" id="kora-chat-toggle" title="Habla con Kora AI">
+                <img src="../images/cora.svg" alt="Kora">
+            </button>
+        </div>
+    </footer>
 
     <script src="../js/plugins.js"></script>
     <script src="../js/main.js"></script>
@@ -143,8 +200,12 @@
     <script src="../js/kora-chat-ui.js"></script>
     <script src="../js/kora-llm.js"></script>
     <script src="../js/kora-nutrition.js"></script>
+    <script src="../js/kora-main-panel.js"></script>
     <script>
-        if (window.KoraSession) { KoraSession.requireAuth(); }
+        // Auth + datos del dashboard los maneja kora-main-panel.js
+        if (!window.KoraMainPanel && window.KoraSession) {
+          KoraSession.requireAuth();
+        }
     </script>
 </body>
 </html>
