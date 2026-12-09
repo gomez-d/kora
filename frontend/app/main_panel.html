@@ -15,7 +15,58 @@
     <link rel="stylesheet" href="../css/dashboard-kora.css">
     <link rel="icon" type="image/png" sizes="32x32" href="../images/k.svg">
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js" defer></script>
-    <style>html { visibility: hidden; }</style>
+    <style>
+        html { visibility: hidden; }
+        [hidden] { display: none !important; }
+
+        /* Estado de cumplimiento del objetivo del día */
+        .dash-goal-status {
+            margin: 10px 0 0;
+            padding: 10px 14px;
+            border-radius: 8px;
+            font-family: var(--font-3, "Inter", sans-serif);
+            font-size: 1.2rem;
+            line-height: 1.5;
+            background: #f3f6f3;
+            border: 1px solid #e0e8e0;
+            color: #2d3a2f;
+        }
+        .dash-goal-status.is-ok {
+            background: #edf7ee;
+            border-color: #c5e0c8;
+            color: #1e5c28;
+        }
+        .dash-goal-status.is-low {
+            background: #fff8e8;
+            border-color: #f0e0b0;
+            color: #6b5420;
+        }
+        .dash-goal-status.is-over {
+            background: #fdf0f0;
+            border-color: #efc8c8;
+            color: #8a3030;
+        }
+        .dash-goal-status.is-empty {
+            background: #f5f5f5;
+            border-color: #e2e2e2;
+            color: #555;
+        }
+        .dash-goal-status a.dash-link {
+            font-weight: 600;
+        }
+
+        #today-badge.is-ok { background: #d8f0dc; color: #1e5c28; }
+        #today-badge.is-low { background: #f7ebc8; color: #6b5420; }
+        #today-badge.is-over { background: #f5d6d6; color: #8a3030; }
+        #today-badge.is-empty { background: #ececec; color: #555; }
+
+        .dash-kpi__cta {
+            display: inline-block;
+            margin-top: 6px;
+            font-size: 1.05rem;
+            font-weight: 600;
+        }
+    </style>
 </head>
 <body class="page-dashboard">
     <div id="kora-alerts" aria-live="polite"></div>
@@ -32,13 +83,14 @@
             </div>
             <nav class="kora-header__nav kora-header__nav--right">
                 <a href="food_intake_history.html">HISTORIAL</a>
+                <a href="nutritional_goal.html">OBJETIVO</a>
                 <a href="account_settings.html">AJUSTES</a>
             </nav>
         </div>
     </header>
 
     <main class="dash">
-        
+
         <section class="dash-hero">
             <div class="dash-hero__content">
                 <p class="dash-hero__eyebrow" id="dash-date">—</p>
@@ -48,7 +100,6 @@
             </div>
         </section>
 
-        
         <section class="dash-kpis" aria-label="Indicadores clave">
             <article class="dash-kpi dash-kpi--streak">
                 <div class="dash-kpi__body">
@@ -76,13 +127,41 @@
                     <span class="dash-kpi__label">Meta de hoy</span>
                     <strong class="dash-kpi__value"><span id="kpi-goal-kcal">—</span> kcal</strong>
                     <span class="dash-kpi__hint" id="kpi-goal-hint">según tu objetivo activo</span>
+                    <a id="kpi-goal-cta" class="dash-link dash-kpi__cta" href="nutritional_goal.html" hidden>
+                        Crear objetivo →
+                    </a>
                 </div>
             </article>
         </section>
 
-        
+        <section class="dash-card" id="current-nutritional-goal" aria-labelledby="current-goal-title" style="margin: 0 0 24px;">
+            <header class="dash-card__head">
+                <h2 id="current-goal-title">Mi objetivo nutricional actual</h2>
+                <a href="nutritional_goal.html" class="dash-link">Cambiar objetivo →</a>
+            </header>
+            <p id="current-goal-name" style="margin: 0 0 14px;">Cargando tu objetivo…</p>
+            <div class="dash-kpis" style="grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));">
+                <article class="dash-kpi"><div class="dash-kpi__body"><span class="dash-kpi__label">Calorías</span><strong class="dash-kpi__value"><span id="current-goal-calories">—</span> kcal</strong></div></article>
+                <article class="dash-kpi"><div class="dash-kpi__body"><span class="dash-kpi__label">Proteína</span><strong class="dash-kpi__value"><span id="current-goal-protein">—</span> g</strong></div></article>
+                <article class="dash-kpi"><div class="dash-kpi__body"><span class="dash-kpi__label">Carbohidratos</span><strong class="dash-kpi__value"><span id="current-goal-carbs">—</span> g</strong></div></article>
+                <article class="dash-kpi"><div class="dash-kpi__body"><span class="dash-kpi__label">Grasas</span><strong class="dash-kpi__value"><span id="current-goal-fat">—</span> g</strong></div></article>
+                <article class="dash-kpi"><div class="dash-kpi__body"><span class="dash-kpi__label">Fibra</span><strong class="dash-kpi__value"><span id="current-goal-fiber">—</span> g</strong></div></article>
+                <article class="dash-kpi"><div class="dash-kpi__body"><span class="dash-kpi__label">Azúcar</span><strong class="dash-kpi__value"><span id="current-goal-sugar">—</span> g</strong></div></article>
+                <article class="dash-kpi"><div class="dash-kpi__body"><span class="dash-kpi__label">Sodio</span><strong class="dash-kpi__value"><span id="current-goal-sodium">—</span> mg</strong></div></article>
+            </div>
+            <p id="current-goal-dates" class="dash-card__foot" style="margin-top: 12px;"></p>
+            <div id="current-goal-period" class="dash-macro" style="margin-top: 12px;" hidden>
+                <div class="dash-macro__top">
+                    <span>Avance de la vigencia del objetivo</span>
+                </div>
+                <div class="dash-macro__bar"><div id="current-goal-period-bar" style="width:0%"></div></div>
+                <span class="dash-macro__goal" id="current-goal-period-label"></span>
+            </div>
+            <p id="current-goal-empty" hidden>Aún no tienes un objetivo nutricional activo. <a href="nutritional_goal.html" class="dash-link">Crear objetivo →</a></p>
+        </section>
+
         <section class="dash-grid">
-            
+
             <article class="dash-card dash-card--today">
                 <header class="dash-card__head">
                     <h2>Hoy</h2>
@@ -129,9 +208,9 @@
                     </div>
                 </div>
                 <p class="dash-card__foot" id="calories-progress-label">0% de tu meta diaria</p>
+                <div id="goal-progress-status" class="dash-goal-status" hidden></div>
             </article>
 
-            
             <article class="dash-card">
                 <header class="dash-card__head">
                     <h2>Alimentos por categoría</h2>
@@ -145,7 +224,6 @@
                 </div>
             </article>
 
-            
             <article class="dash-card">
                 <header class="dash-card__head">
                     <h2>Actividad de registro</h2>
@@ -160,7 +238,6 @@
                 <div class="dash-streak-strip" id="streak-strip" aria-label="Calendario de racha"></div>
             </article>
 
-            
             <article class="dash-card dash-card--list">
                 <header class="dash-card__head">
                     <h2>Últimos consumos</h2>
@@ -202,7 +279,6 @@
     <script src="../js/kora-nutrition.js"></script>
     <script src="../js/kora-main-panel.js"></script>
     <script>
-        // Auth + datos del dashboard los maneja kora-main-panel.js
         if (!window.KoraMainPanel && window.KoraSession) {
           KoraSession.requireAuth();
         }

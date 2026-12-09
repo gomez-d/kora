@@ -521,22 +521,123 @@ function resolveUserId() {
   }
   async function fetchTodayProgress(today) {
     try {
+      // Progreso del DÍA (hoy → hoy) con fecha local, no UTC.
       return await KoraApi.getNutritionalProgress({
         start_date: today,
         end_date: today
       });
     } catch (err) {
-      var status = err && err.status;
-      var msg = (err && err.message) || "";
-      if (status === 404 || /goals were found|profile not found/i.test(msg)) {
-        console.info(
-          "[main-panel] Sin objetivo/perfil para el periodo; se usarán solo consumos."
-        );
-        return null;
-      }
-      console.warn("[main-panel] progress:", msg || err);
+      // 404 "no goals found" es normal cuando aún no hay objetivo.
+      console.warn("[main-panel] progress:", (err && err.message) || err);
       return null;
     }
+  }
+
+  /** Objetivo activo del usuario: { goal, error }. Nunca lanza. */
+  async function fetchActiveNutritionalGoal() {
+    if (!global.KoraApi || typeof KoraApi.getActiveNutritionalGoal !== "function") {
+      return { goal: null, error: new Error("API de objetivos no disponible") };
+    }
+    try {
+      return { goal: await KoraApi.getActiveNutritionalGoal(), error: null };
+    } catch (err) {
+      console.error(
+        "[main-panel] No se pudo recuperar el objetivo activo:",
+        (err && (err.data || err.message)) || err
+      );
+      return { goal: null, error: err };
+    }
+  }
+
+  var goalCatalogCache = null;
+
+  /** Nombre legible del objetivo; consulta el catálogo solo si el backend devuelve un id. */
+  async function resolveGoalName(goal) {
+    var name = KoraApi.goalLabel(goal);
+    if (name !== "Objetivo nutricional" || !(goal.goal || goal.goal_id)) return name;
+    try {
+      if (!goalCatalogCache) {
+        goalCatalogCache = KoraApi.asList(await KoraApi.listGoalCatalog());
+      }
+      return KoraApi.goalLabel(goal, goalCatalogCache);
+    } catch (e) {
+      return name;
+    }
+  }
+
+  function parseLocalDate(v) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || ""));
+    return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null;
+  }
+
+  function renderGoalPeriod(goal) {
+    var wrap = $("current-goal-period");
+    var bar = $("current-goal-period-bar");
+    var label = $("current-goal-period-label");
+    if (!wrap) return;
+    var start = parseLocalDate(goal && goal.start_date);
+    var end = parseLocalDate(goal && goal.end_date);
+    if (!start || !end || end < start) {
+      wrap.hidden = true;
+      return;
+    }
+    var dayMs = 24 * 60 * 60 * 1000;
+    var today = startOfDay(new Date());
+    var total = Math.round((end - start) / dayMs) + 1;
+    var elapsed = Math.min(total, Math.max(0, Math.round((today - start) / dayMs) + 1));
+    var left = Math.max(0, Math.round((end - today) / dayMs));
+    if (bar) bar.style.width = Math.round((elapsed / total) * 100) + "%";
+    if (label) {
+      label.textContent =
+        "Día " + elapsed + " de " + total +
+        (left === 0 ? " · termina hoy" : " · te quedan " + left + (left === 1 ? " día" : " días"));
+    }
+    wrap.hidden = false;
+  }
+
+  /** Pinta la tarjeta "Mi objetivo nutricional actual". state: null | Error */
+  async function renderCurrentGoal(goal, loadError) {
+    var card = $("current-nutritional-goal");
+    var empty = $("current-goal-empty");
+    if (!card) return;
+
+    var keys = ["calories", "protein", "carbs", "fat", "fiber", "sugar", "sodium"];
+
+    if (!goal) {
+      keys.forEach(function (key) {
+        setText("current-goal-" + key, "—");
+      });
+      setText("current-goal-dates", "");
+      var periodWrap = $("current-goal-period");
+      if (periodWrap) periodWrap.hidden = true;
+      if (loadError) {
+        setText("current-goal-name", "No pudimos cargar tu objetivo en este momento. Recarga la página para reintentar.");
+        if (empty) empty.hidden = true;
+      } else {
+        setText("current-goal-name", "Sin objetivo activo");
+        if (empty) empty.hidden = false;
+      }
+      return;
+    }
+
+    setText("current-goal-calories", formatNum(goal.calories));
+    setText("current-goal-protein", formatNum(goal.protein));
+    setText("current-goal-carbs", formatNum(goal.carbohydrates));
+    setText("current-goal-fat", formatNum(goal.fat));
+    setText("current-goal-fiber", formatNum(goal.fiber));
+    setText("current-goal-sugar", formatNum(goal.sugar));
+    setText("current-goal-sodium", formatNum(goal.sodium));
+    setText(
+      "current-goal-dates",
+      "Vigencia: " + (dateKeyFromValue(goal.start_date) || "—") + " a " + (dateKeyFromValue(goal.end_date) || "—")
+    );
+    setText("current-goal-name", KoraApi.goalLabel(goal));
+    renderGoalPeriod(goal);
+    if (empty) empty.hidden = true;
+
+    // Si el backend solo mandó el id del tipo, resolvemos el nombre sin bloquear lo demás.
+    var resolved = await resolveGoalName(goal);
+    setText("current-goal-name", resolved);
   }
 
   async function fetchConsumptions(userId, from, to) {
@@ -604,16 +705,59 @@ function resolveUserId() {
     return t;
   }
 
-  function applyProgressToUI(progress, fallbackConsumed) {
-    var consumed =
-      (progress && (progress.consumed || progress.totals)) ||
-      fallbackConsumed ||
-      {};
-    var target = (progress && (progress.target || progress.goals)) || {};
+  function progressStatus(pct, hasGoal) {
+    if (!hasGoal) {
+      return {
+        badge: "Sin objetivo",
+        label: "Sin meta diaria configurada",
+        hint: "Crea un objetivo nutricional",
+        cls: "is-empty"
+      };
+    }
+    if (pct < 80) {
+      return {
+        badge: "Bajo meta",
+        label: pct + "% de tu meta diaria · aún puedes avanzar",
+        hint: "según tu objetivo activo",
+        cls: "is-low"
+      };
+    }
+    if (pct <= 110) {
+      return {
+        badge: "En meta",
+        label: pct + "% de tu meta diaria · buen ritmo",
+        hint: "según tu objetivo activo",
+        cls: "is-ok"
+      };
+    }
+    return {
+      badge: "Sobre meta",
+      label: pct + "% de tu meta diaria · por encima del objetivo",
+      hint: "según tu objetivo activo",
+      cls: "is-over"
+    };
+  }
 
-    var pctFromApi = null;
-    if (progress && progress.progress && progress.progress.calories) {
-      pctFromApi = num(progress.progress.calories.percentage);
+  function applyProgressToUI(
+  progress,
+  fallbackConsumed,
+  activeGoal
+) {
+    // CONSUMIDO: lo que devuelve el endpoint de progreso (hoy); si viene vacío,
+    // usamos lo calculado localmente a partir de los consumos de hoy.
+    var apiConsumed = (progress && (progress.consumed || progress.totals)) || null;
+    var consumed =
+      apiConsumed && num(apiConsumed.calories) > 0
+        ? apiConsumed
+        : fallbackConsumed || apiConsumed || {};
+
+    // META: el objetivo activo del usuario es la fuente de verdad; el target del
+    // endpoint de progreso solo se usa si no pudimos obtener el objetivo.
+    var target = {};
+    if (activeGoal && num(activeGoal.calories) > 0) {
+      target = activeGoal;
+    } else {
+      target = (progress && (progress.target || progress.goals)) || {};
     }
 
     var cal = num(consumed.calories);
@@ -624,34 +768,68 @@ function resolveUserId() {
     var carbsGoal = num(target.carbohydrates);
     var fat = num(consumed.fat);
     var fatGoal = num(target.fat);
+    var hasGoal = calGoal > 0;
 
     setText("calories-consumed", formatNum(cal));
-    setText("calories-goal", calGoal > 0 ? formatNum(calGoal) : "—");
+    setText("calories-goal", hasGoal ? formatNum(calGoal) : "—");
     setText("protein-consumed", formatNum(prot));
     setText("protein-goal", protGoal > 0 ? formatNum(protGoal) : "—");
     setText("carbs-consumed", formatNum(carbs));
     setText("carbs-goal", carbsGoal > 0 ? formatNum(carbsGoal) : "—");
     setText("fat-consumed", formatNum(fat));
     setText("fat-goal", fatGoal > 0 ? formatNum(fatGoal) : "—");
-    setText("kpi-goal-kcal", calGoal > 0 ? formatNum(calGoal) : "—");
-    setText(
-      "kpi-goal-hint",
-      calGoal > 0 ? "según tu objetivo activo" : "Crea un objetivo nutricional"
-    );
+    setText("kpi-goal-kcal", hasGoal ? formatNum(calGoal) : "—");
 
-    var pct =
-      pctFromApi != null && !isNaN(pctFromApi) && pctFromApi > 0
-        ? Math.min(100, Math.round(pctFromApi))
-        : calGoal > 0
-          ? Math.min(100, Math.round((cal / calGoal) * 100))
-          : 0;
+    var pct = hasGoal ? Math.round((cal / calGoal) * 100) : 0;
 
-    setRingProgress(pct);
-    setText(
-      "calories-progress-label",
-      calGoal > 0 ? pct + "% de tu meta diaria" : "Sin meta diaria configurada"
-    );
-    setText("today-badge", cal > 0 ? "En curso" : "Sin registros");
+    var status = progressStatus(pct, hasGoal);
+
+    var hintEl = $("kpi-goal-hint");
+    if (hintEl) {
+      if (hasGoal) {
+        hintEl.textContent = status.hint;
+      } else {
+        hintEl.innerHTML =
+          '<a href="nutritional_goal.html" class="dash-link">Crea un objetivo nutricional →</a>';
+      }
+    }
+
+    setRingProgress(hasGoal ? Math.min(100, Math.max(0, pct)) : 0);
+    setText("calories-progress-label", status.label);
+
+    var badgeEl = $("today-badge");
+    if (badgeEl) {
+      badgeEl.textContent = status.badge;
+      badgeEl.classList.remove("is-low", "is-ok", "is-over", "is-empty");
+      if (status.cls) badgeEl.classList.add(status.cls);
+    }
+
+    var statusEl = $("goal-progress-status");
+    if (statusEl) {
+      statusEl.hidden = false;
+      statusEl.classList.remove("is-low", "is-ok", "is-over", "is-empty");
+      if (status.cls) statusEl.classList.add(status.cls);
+      if (hasGoal) {
+        statusEl.innerHTML =
+          "<strong>" +
+          status.badge +
+          "</strong> · " +
+          formatNum(cal) +
+          " / " +
+          formatNum(calGoal) +
+          " kcal (" +
+          pct +
+          "%)";
+      } else {
+        statusEl.innerHTML =
+          'Aún no tienes un objetivo activo. <a href="nutritional_goal.html" class="dash-link">Crear objetivo →</a>';
+      }
+    }
+
+    var ctaEl = $("kpi-goal-cta");
+    if (ctaEl) {
+      ctaEl.hidden = hasGoal;
+    }
 
     setBar("protein-bar", prot, protGoal);
     setBar("carbs-bar", carbs, carbsGoal);
@@ -752,16 +930,30 @@ function resolveUserId() {
     var from30 = isoDate(daysAgo(29));
     setText("today-badge", "Cargando…");
 
-    
+
+    // Objetivo y progreso se piden de inmediato y en paralelo con el catálogo y los consumos.
+    var goalTask = fetchActiveNutritionalGoal();
+    var progressTask = fetchTodayProgress(today);
     var catalogTask = loadCatalog();
     var recordsTask = fetchConsumptions(userId, from30, today);
 
+    // 1) La tarjeta del objetivo se pinta en cuanto llega, sin esperar al resto.
+    var goalResult = await goalTask;
+    var activeGoal = goalResult.goal;
+    renderCurrentGoal(activeGoal, goalResult.error);
+
+    // 2) Consumos y gráficas
     await catalogTask;
     var records = await recordsTask;
     var flatItems = applyConsumptionsToUI(records);
 
-    var progress = await fetchTodayProgress(today);
-    applyProgressToUI(progress, totalsFromItemsForDay(flatItems, today));
+    // 3) Avance de hoy contra el objetivo activo
+    var progress = await progressTask;
+    applyProgressToUI(
+      progress,
+      totalsFromItemsForDay(flatItems, today),
+      activeGoal
+    );
   }
 
   function boot() {
@@ -779,6 +971,11 @@ function resolveUserId() {
   } else {
     boot();
   }
+
+  // Al volver desde nutritional_goal.html (botón atrás / bfcache) refrescamos los datos.
+  window.addEventListener("pageshow", function (ev) {
+    if (ev.persisted && global.KoraMainPanel) global.KoraMainPanel.reload();
+  });
 
   global.KoraMainPanel = {
     reload: function () {

@@ -63,6 +63,8 @@
   }
 
   function clearSession() {
+    var __u = getUser() || {};
+    try { localStorage.removeItem("kora_active_goal:" + (__u.user_id || __u.id || "anon")); } catch (e) { /* noop */ }
     sessionStorage.removeItem(cfg().storageKeys.user);
     sessionStorage.removeItem(cfg().storageKeys.accessToken);
     sessionStorage.removeItem(cfg().storageKeys.refreshToken);
@@ -628,6 +630,121 @@
     });
   }
 
+  async function listGoalCatalog() {
+    return request(cfg().endpoints.nutritionalGoalCatalog, {
+      method: "GET"
+    });
+  }
+
+  // ---------- Objetivo nutricional activo (compartido por inicio y página de objetivo) ----------
+  var GOAL_TYPE_LABELS = {
+    WEIGHT_LOSS: "Pérdida de peso",
+    WEIGHT_MAINTENANCE: "Mantenimiento de peso",
+    WEIGHT_GAIN: "Aumento de peso",
+    HEALTHY_EATING: "Alimentación saludable"
+  };
+  var ACTIVE_GOAL_CACHE_KEY = "kora_active_goal";
+
+  function todayLocalIso() {
+    var d = new Date();
+    return d.getFullYear() + "-" +
+      String(d.getMonth() + 1).padStart(2, "0") + "-" +
+      String(d.getDate()).padStart(2, "0");
+  }
+
+  function goalDateKey(v) {
+    return v ? String(v).slice(0, 10) : "";
+  }
+
+  /** El objetivo está activo si el backend lo marca así y no está vencido. */
+  function isGoalActive(goal) {
+    if (!goal || typeof goal !== "object") return false;
+    var flag = goal.is_active;
+    var active;
+    if (flag === true || flag === "true" || flag === 1 || flag === "1") active = true;
+    else if (flag === false || flag === "false" || flag === 0 || flag === "0") active = false;
+    else if (typeof goal.status === "string") active = goal.status.toUpperCase() === "ACTIVE";
+    else active = true; // sin bandera: decidimos por fechas
+    if (!active) return false;
+    var end = goalDateKey(goal.end_date);
+    if (end && end < todayLocalIso()) return false;
+    return true;
+  }
+
+  /** Nombre legible del tipo de objetivo (tolera goal_name, goal como objeto o como UUID). */
+  function goalLabel(goal, catalog) {
+    if (!goal) return "Objetivo nutricional";
+    var raw = goal.goal_name || goal.goal_type || goal.type_name || null;
+    var ref = goal.goal;
+    if (!raw && ref && typeof ref === "object") raw = ref.name || ref.description;
+    if (!raw && typeof ref === "string" && catalog && catalog.length) {
+      var hit = catalog.find(function (g) { return g && g.id === ref; });
+      if (hit) raw = hit.name || hit.description;
+    }
+    if (!raw && goal.goal_id && catalog && catalog.length) {
+      var hit2 = catalog.find(function (g) { return g && g.id === goal.goal_id; });
+      if (hit2) raw = hit2.name || hit2.description;
+    }
+    if (!raw && typeof goal.name === "string") raw = goal.name;
+    if (!raw) return "Objetivo nutricional";
+    return GOAL_TYPE_LABELS[raw] || raw;
+  }
+
+  function goalCacheKey() {
+    var u = getUser() || {};
+    return ACTIVE_GOAL_CACHE_KEY + ":" + (u.user_id || u.id || "anon");
+  }
+
+  function cacheActiveGoal(goal) {
+    try {
+      if (goal) localStorage.setItem(goalCacheKey(), JSON.stringify(goal));
+      else localStorage.removeItem(goalCacheKey());
+    } catch (e) { /* noop */ }
+  }
+
+  function getCachedActiveGoal() {
+    try {
+      var raw = localStorage.getItem(goalCacheKey());
+      var goal = raw ? JSON.parse(raw) : null;
+      return isGoalActive(goal) ? goal : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /**
+   * Devuelve el objetivo nutricional ACTIVO del usuario autenticado o null.
+   * - Recorre todas las páginas (el activo puede no estar en la primera).
+   * - Si hay varios activos, toma el de inicio más reciente.
+   * - Si la consulta falla por red/servidor, usa el último objetivo conocido (cache de sesión).
+   * Lanza el error solo si falla y no hay cache.
+   */
+  async function getActiveNutritionalGoal() {
+    var all = [];
+    try {
+      var page = 1;
+      while (page <= 10) {
+        var params = page === 1 ? {} : { page: page };
+        var data = await listNutritionalGoals(params);
+        var batch = asList(data);
+        all = all.concat(batch);
+        if (!(data && data.next) || batch.length === 0) break;
+        page += 1;
+      }
+    } catch (err) {
+      var cached = getCachedActiveGoal();
+      if (cached) return cached;
+      throw err;
+    }
+    var actives = all.filter(isGoalActive);
+    actives.sort(function (a, b) {
+      return goalDateKey(b.start_date || b.created_at).localeCompare(goalDateKey(a.start_date || a.created_at));
+    });
+    var goal = actives[0] || null;
+    cacheActiveGoal(goal);
+    return goal;
+  }
+
   // ---------- RBAC ----------
   async function listRoles(params) {
     return request(withQuery(cfg().endpoints.roles, params || {}), {
@@ -711,6 +828,11 @@
     proposeNutritionalGoal: proposeNutritionalGoal,
     createNutritionalGoal: createNutritionalGoal,
     listNutritionalGoals: listNutritionalGoals,
+    listGoalCatalog: listGoalCatalog,
+    getActiveNutritionalGoal: getActiveNutritionalGoal,
+    cacheActiveGoal: cacheActiveGoal,
+    isGoalActive: isGoalActive,
+    goalLabel: goalLabel,
     
     listRoles: listRoles,
     listPermissions: listPermissions,

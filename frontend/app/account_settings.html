@@ -39,6 +39,7 @@
             </div>
             <nav class="kora-header__nav kora-header__nav--right">
                 <a href="food_intake_history.html">HISTORIAL</a>
+                <a href="nutritional_goal.html">OBJETIVO</a>
                 <a href="account_settings.html" class="is-active">AJUSTES</a>
             </nav>
         </div>
@@ -201,9 +202,8 @@
         
         <section class="settings-card">
             <div class="settings-card__head">
-                <h2>Sesión</h2>
+                <h3>Sesión</h3>
             </div>
-            <p class="settings-card__desc">Cierra tu sesión de Kora de forma segura.</p>
             <a href="#" id="kora-logout" class="dash-btn dash-btn--danger">Cerrar sesión</a>
         </section>
     </main>
@@ -231,7 +231,6 @@
     <script src="../js/kora-llm.js"></script>
     <script src="../js/kora-nutrition.js"></script>
     <script>
-        // Auth lo refuerza initAccountSettingsPage; aquí se evita flash en blanco
         if (window.KoraSession) { KoraSession.requireAuth(); }
     </script>
 </body>

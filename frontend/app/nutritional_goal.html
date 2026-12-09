@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="es" class="no-js">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Kora | Objetivo nutricional</title>
+    <script>
+        document.documentElement.classList.remove('no-js');
+        document.documentElement.classList.add('js');
+    </script>
+    <link rel="stylesheet" href="../css/vendor.css">
+    <link rel="stylesheet" href="../css/styles.css">
+    <link rel="stylesheet" href="../css/main-screen.css">
+    <link rel="stylesheet" href="../css/header-kora.css">
+    <link rel="stylesheet" href="../css/dashboard-kora.css">
+    <link rel="stylesheet" href="../css/account-settings.css">
+    <link rel="stylesheet" href="../css/nutritional-goal.css">
+    <link rel="icon" type="image/png" sizes="32x32" href="../images/k.svg">
+    <style>
+        html { visibility: hidden; }
+        [hidden] { display: none !important; }
+
+        body.page-settings .goal-metrics {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 18px;
+            max-width: 560px;
+            margin: 0 auto 8px;
+        }
+
+        body.page-settings .goal-metric {
+            background: #f7f9f7;
+            border: 1px solid var(--settings-border);
+            border-radius: 10px;
+            padding: 18px 16px;
+            text-align: center;
+        }
+
+        body.page-settings .goal-metric__label {
+            font-family: var(--font-3, "Inter", sans-serif);
+            font-size: 1.15rem;
+            color: var(--settings-accent);
+            margin-bottom: 6px;
+        }
+
+        body.page-settings .goal-metric__value {
+            font-family: var(--font-2, "Cormorant Garamond", serif);
+            font-size: 2.6rem;
+            font-weight: 600;
+            color: var(--color-3-darker, #1b381d);
+            line-height: 1.15;
+        }
+
+        body.page-settings .goal-metric__unit {
+            font-family: var(--font-3, "Inter", sans-serif);
+            font-size: 1.1rem;
+            color: #6b756e;
+        }
+
+        body.page-settings .goal-step-num {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: var(--settings-heading);
+            color: #fff;
+            font-family: var(--font-3, "Inter", sans-serif);
+            font-size: 1.15rem;
+            font-weight: 600;
+            margin-right: 8px;
+        }
+
+        body.page-settings .proposal-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 18px 22px;
+            max-width: 720px;
+            margin: 0 auto;
+        }
+
+        body.page-settings .proposal-grid .settings-field--full {
+            grid-column: 1 / -1;
+        }
+
+        body.page-settings .settings-card.is-disabled {
+            opacity: 0.55;
+            pointer-events: none;
+        }
+
+        body.page-settings .settings-msg--error {
+            color: #a34444;
+        }
+
+        body.page-settings .settings-msg--ok {
+            color: var(--settings-accent);
+        }
+
+        body.page-settings .current-goal-banner {
+            max-width: 720px;
+            margin: 0 auto 28px;
+            padding: 14px 18px;
+            border-radius: 8px;
+            background: var(--settings-accent-light);
+            border: 1px solid #dce6de;
+            font-family: var(--font-3, "Inter", sans-serif);
+            font-size: 1.25rem;
+            color: var(--settings-heading);
+            text-align: center;
+        }
+
+        @media screen and (max-width: 768px) {
+            body.page-settings .goal-metrics {
+                grid-template-columns: 1fr;
+            }
+            body.page-settings .proposal-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body class="page-settings">
+    <div id="kora-alerts" aria-live="polite"></div>
+
+    <header class="kora-header">
+        <div class="kora-header__inner">
+            <nav class="kora-header__nav kora-header__nav--left">
+                <a href="main_panel.html">INICIO</a>
+                <a href="food_catalog.html">CATALOGO</a>
+                <a href="food_intake.html">CONSUMO</a>
+            </nav>
+            <div class="kora-header__brand">
+                <a href="main_panel.html"><span class="kora-header__brand-text">KORA</span></a>
+            </div>
+            <nav class="kora-header__nav kora-header__nav--right">
+                <a href="food_intake_history.html">HISTORIAL</a>
+                <a href="nutritional_goal.html" class="is-active">OBJETIVO</a>
+                <a href="account_settings.html">AJUSTES</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="settings">
+        <header class="settings-hero">
+            <h1>Objetivo nutricional</h1>
+        
+        </header>
+
+        
+        <section class="settings-card" id="card-active-goal" hidden>
+            <div class="settings-card__head">
+                <span class="settings-card__tag">
+                    <h2>Tu objetivo activo</h2>
+                </span>
+            </div>
+            
+            <div class="settings-identity" id="active-goal-rows">
+                <div class="settings-identity__row">
+                    <span class="settings-identity__label">Tipo</span>
+                    <strong id="ag-type">—</strong>
+                </div>
+                <div class="settings-identity__row">
+                    <span class="settings-identity__label">Calorías</span>
+                    <strong id="ag-calories">—</strong>
+                </div>
+                <div class="settings-identity__row">
+                    <span class="settings-identity__label">Proteínas</span>
+                    <strong id="ag-protein">—</strong>
+                </div>
+                <div class="settings-identity__row">
+                    <span class="settings-identity__label">Carbohidratos</span>
+                    <strong id="ag-carbs">—</strong>
+                </div>
+                <div class="settings-identity__row">
+                    <span class="settings-identity__label">Grasas</span>
+                    <strong id="ag-fat">—</strong>
+                </div>
+                <div class="settings-identity__row">
+                    <span class="settings-identity__label">Fibra</span>
+                    <strong id="ag-fiber">—</strong>
+                </div>
+                <div class="settings-identity__row">
+                    <span class="settings-identity__label">Sodio</span>
+                    <strong id="ag-sodium">—</strong>
+                </div>
+                <div class="settings-identity__row">
+                    <span class="settings-identity__label">Azúcar</span>
+                    <strong id="ag-sugar">—</strong>
+                </div>
+                <div class="settings-identity__row">
+                    <span class="settings-identity__label">Inicio</span>
+                    <strong id="ag-start">—</strong>
+                </div>
+                <div class="settings-identity__row">
+                    <span class="settings-identity__label">Fin</span>
+                    <strong id="ag-end">—</strong>
+                </div>
+                <div class="settings-identity__row">
+                    <span class="settings-identity__label">Estado</span>
+                    <strong id="ag-status">—</strong>
+                </div>
+            </div>
+            <div class="settings-actions">
+                <button type="button" id="btn-change-goal" class="dash-btn dash-btn--ghost">
+                    Cambiar objetivo
+                </button>
+                <a href="main_panel.html" class="dash-btn dash-btn--primary" id="active-goal-home-link">
+                    Ver mi avance en Inicio
+                </a>
+            </div>
+            <p id="active-goal-message" class="settings-msg" role="status"></p>
+        </section>
+
+        <div id="current-goal-banner" class="current-goal-banner" hidden></div>
+
+        
+        <div id="goal-wizard" hidden>
+
+        <div class="settings-actions">
+            <button type="button" id="btn-cancel-change" class="dash-btn dash-btn--ghost" hidden>
+                Cancelar cambio
+            </button>
+        </div>
+
+        
+        <section class="settings-card" id="card-requirements">
+            <div class="settings-card__head">
+                <span class="settings-card__tag">
+                    <h2>Requerimientos energéticos</h2>
+                </span>
+            </div>
+            
+
+            <div class="goal-metrics">
+                <div class="goal-metric">
+                    <div class="goal-metric__label">Gasto energético basal (REE)</div>
+                    <div class="goal-metric__value" id="req-ree">—</div>
+                    <div class="goal-metric__unit">kcal / día</div>
+                </div>
+                <div class="goal-metric">
+                    <div class="goal-metric__label">Gasto energético total (TDEE)</div>
+                    <div class="goal-metric__value" id="req-tdee">—</div>
+                    <div class="goal-metric__unit">kcal / día</div>
+                </div>
+            </div>
+            <p id="req-meta" class="settings-hint"></p>
+            <p id="req-message" class="settings-msg" role="status"></p>
+        </section>
+
+        
+        <section class="settings-card" id="card-select-goal">
+            <div class="settings-card__head">
+                <span class="settings-card__tag">
+                    <h2>Seleccionar objetivo nutricional</h2>
+                </span>
+            </div>
+            
+
+            <div class="settings-form">
+                <div class="settings-field settings-field--full">
+                    <label for="goal-select">Objetivo del catálogo</label>
+                    <select id="goal-select" class="s-alimento__select" required>
+                        <option value="">Seleccionar objetivo…</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="settings-actions">
+                <button type="button" id="btn-generate-proposal" class="dash-btn dash-btn--primary">
+                    Generar propuesta
+                </button>
+            </div>
+            <p id="proposal-message" class="settings-msg" role="status"></p>
+        </section>
+
+        
+        <section class="settings-card is-disabled" id="card-proposal">
+            <div class="settings-card__head">
+                <span class="settings-card__tag">
+                    <h2>Revisar y editar propuesta</h2>
+                </span>
+            </div>
+            
+
+            <form id="form-proposal" class="settings-form" autocomplete="off">
+                <div class="proposal-grid">
+                    <div class="settings-field">
+                        <label for="prop-calories">Calorías (kcal)</label>
+                        <input type="number" id="prop-calories" name="calories" min="0.01" step="0.01" required>
+                    </div>
+                    <div class="settings-field">
+                        <label for="prop-protein">Proteínas (g)</label>
+                        <input type="number" id="prop-protein" name="protein" min="0.01" step="0.01" required>
+                    </div>
+                    <div class="settings-field">
+                        <label for="prop-carbs">Carbohidratos (g)</label>
+                        <input type="number" id="prop-carbs" name="carbohydrates" min="0.01" step="0.01" required>
+                    </div>
+                    <div class="settings-field">
+                        <label for="prop-fat">Grasas (g)</label>
+                        <input type="number" id="prop-fat" name="fat" min="0.01" step="0.01" required>
+                    </div>
+                    <div class="settings-field">
+                        <label for="prop-fiber">Fibra (g)</label>
+                        <input type="number" id="prop-fiber" name="fiber" min="0.01" step="0.01" required>
+                    </div>
+                    <div class="settings-field">
+                        <label for="prop-sodium">Sodio (mg)</label>
+                        <input type="number" id="prop-sodium" name="sodium" min="0.01" step="0.01" required>
+                    </div>
+                    <div class="settings-field settings-field--full">
+                        <label for="prop-sugar">Azúcar (g)</label>
+                        <input type="number" id="prop-sugar" name="sugar" min="0" step="0.01" required placeholder="Indica un valor ≥ 0">
+                    </div>
+                </div>
+            </form>
+        </section>
+
+        
+        <section class="settings-card is-disabled" id="card-confirm">
+            <div class="settings-card__head">
+                <span class="settings-card__tag">
+                    <h2>Confirmar objetivo</h2>
+                </span>
+            </div>
+        
+
+            <div class="settings-form">
+                <div class="settings-field settings-field--full" style="max-width:320px;margin:0 auto;">
+                    <label for="goal-end-date">Fecha de finalización</label>
+                    <input type="date" id="goal-end-date" name="end_date" required>
+                </div>
+            </div>
+
+            <div class="settings-actions">
+                <button type="button" id="btn-confirm-goal" class="dash-btn dash-btn--primary">
+                    Confirmar objetivo nutricional
+                </button>
+            </div>
+            <p id="confirm-message" class="settings-msg" role="status"></p>
+        </section>
+
+        </div>
+    </main>
+
+    <footer class="s-footer s-footer--main">
+        <div class="row s-footer__bottom">
+            <div class="column xl-4 lg-12">
+                <p class="ss-copyright"><span>© Copyright KORA 2026</span></p>
+            </div>
+        </div>
+        <div class="kora-ai-button">
+            <button type="button" id="kora-chat-toggle" title="Habla con Kora AI">
+                <img src="../images/cora.svg" alt="Kora">
+            </button>
+        </div>
+    </footer>
+
+    <script src="../js/plugins.js"></script>
+    <script src="../js/main.js"></script>
+    <script src="../js/kora-config.js"></script>
+    <script src="../js/kora-api.js"></script>
+    <script src="../js/kora-session.js"></script>
+    <script src="../js/kora-chat-ui.js"></script>
+    <script src="../js/kora-llm.js"></script>
+    <script src="../js/kora-nutrition.js"></script>
+    <script>
+        if (window.KoraSession) { KoraSession.requireAuth(); }
+    </script>
+</body>
+</html>

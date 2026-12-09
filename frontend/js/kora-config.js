@@ -42,6 +42,7 @@
       nutritionalRequirements: "/api/business/nutritional-requirements/",
       nutritionalGoalProposal: "/api/business/nutritional-goals/proposal/",
       nutritionalGoals: "/api/business/nutritional-goals/",
+      nutritionalGoalCatalog: "/api/business/nutritional-goals/catalog/",
 
       
       llmRecommendations: "/api/business/ai/recommendations/",

@@ -1656,7 +1656,10 @@ class NutritionalGoalProposalView(APIView):
 
 class NutritionalGoalCreateView(APIView):
     """
-    Create a nutritional goal for the authenticated user.
+    List and create nutritional goals for the authenticated user.
+
+    GET  — user's goals (active first). Query ?active=true filters active only.
+    POST — confirm a new goal; deactivates the previous active one.
     """
 
     permission_classes = [
@@ -1665,25 +1668,57 @@ class NutritionalGoalCreateView(APIView):
     ]
 
     required_permissions = {
-        "POST": "nutritional_goals.create_self"
+    "GET": "nutritional_goals.create_self",
+    "POST": "nutritional_goals.create_self",
     }
+
+    def _get_profile(self, user_id):
+        try:
+            return NutritionalProfile.objects.get(user_id=user_id)
+        except NutritionalProfile.DoesNotExist:
+            return None
+        except NutritionalProfile.MultipleObjectsReturned:
+            return "multiple"
+
+    def get(self, request):
+        profile = self._get_profile(request.user.user_id)
+
+        if profile is None:
+            return Response(
+                {"detail": "Nutritional profile not found."},
+                status=404
+            )
+        if profile == "multiple":
+            return Response(
+                {"detail": "Multiple nutritional profiles found."},
+                status=409
+            )
+
+        qs = (
+            NutritionalGoal.objects.filter(profile=profile)
+            .select_related("goal")
+            .order_by("-is_active", "-created_at")
+        )
+
+        only_active = request.query_params.get("active")
+        if only_active in ("1", "true", "True"):
+            qs = qs.filter(is_active=True)
+
+        serializer = NutritionalGoalSerializer(qs, many=True)
+        return Response(serializer.data, status=200)
 
     def post(self, request):
         serializer = NutritionalGoalSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        user_id = request.user.user_id
+        profile = self._get_profile(request.user.user_id)
 
-        try:
-            profile = NutritionalProfile.objects.get(
-                user_id=user_id
-            )
-        except NutritionalProfile.DoesNotExist:
+        if profile is None:
             return Response(
                 {"detail": "Nutritional profile not found."},
                 status=404
             )
-        except NutritionalProfile.MultipleObjectsReturned:
+        if profile == "multiple":
             return Response(
                 {"detail": "Multiple nutritional profiles found."},
                 status=409
@@ -1717,3 +1752,31 @@ class NutritionalGoalCreateView(APIView):
             response_serializer.data,
             status=201
         )
+
+
+class GoalCatalogView(APIView):
+    """
+    List the seeded nutritional goal catalog entries (id, name, description).
+    Used by the frontend to populate the goal selector for HU-049.
+    """
+
+    permission_classes = [
+        IsAuthenticated,
+        HasSelfBusinessPermission
+    ]
+
+    required_permissions = {
+        "GET": "nutritional_goals.propose_self",
+    }
+
+    def get(self, request):
+        goals = Goal.objects.all().order_by("name")
+        data = [
+            {
+                "id": str(g.id),
+                "name": g.name,
+                "description": g.description,
+            }
+            for g in goals
+        ]
+        return Response(data)

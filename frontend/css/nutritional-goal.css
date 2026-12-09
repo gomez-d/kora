@@ -1,0 +1,172 @@
+
+/* =========================================================
+   KORA - OBJETIVO NUTRICIONAL
+   Tema naranja independiente de Ajustes
+   ========================================================= */
+
+body.page-settings {
+    --settings-accent: #D97904;
+    --settings-accent-light: hsla(12, 75%, 95%, 1);
+    --settings-heading: hsla(12, 75%, 25%, 1);
+    --settings-border: hsla(12, 75%, 85%, 1);
+
+    --goal-orange: #D97904;
+    --goal-orange-light: hsla(12, 75%, 75%, 1);
+    --goal-orange-lighter: hsla(12, 75%, 65%, 1);
+    --goal-orange-dark: hsla(12, 75%, 35%, 1);
+    --goal-orange-darker: hsla(12, 75%, 25%, 1);
+    --goal-orange-darkest: hsla(12, 75%, 15%, 1);
+}
+
+
+body.page-settings {
+    background-color: #fffaf5;
+}
+
+
+body.page-settings .settings-hero h1 {
+    color: var(--goal-orange-darker);
+}
+
+
+body.page-settings .settings-card__tag h2 {
+    color: var( --color-2-lighter);
+}
+
+
+body.page-settings .settings-card {
+    border-color: #f0d8c2;
+}
+
+
+body.page-settings .settings-field label,
+body.page-settings .settings-identity__label {
+    color: var(--goal-orange-dark);
+}
+
+
+body.page-settings .goal-metric {
+    background: #fff5eb;
+    border: 1px solid #f0d2b5;
+    border-radius: 12px;
+    transition: transform .2s ease, box-shadow .2s ease;
+}
+
+body.page-settings .goal-metric:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 8px 20px rgba(217, 121, 4, .10);
+}
+
+body.page-settings .goal-metric__label {
+    color: var(--goal-orange-dark);
+}
+
+body.page-settings .goal-metric__value {
+    color: var(--goal-orange-darker);
+}
+
+body.page-settings .goal-metric__unit {
+    color: #8b7563;
+}
+
+
+body.page-settings .goal-step-num {
+    background: var(--goal-orange);
+    color: #fff;
+}
+
+
+body.page-settings .settings-field input,
+body.page-settings .settings-field select,
+body.page-settings .settings-field textarea,
+body.page-settings select.s-alimento__select {
+    border-color: #e8c7a7;
+    background-color: #fffdfb;
+}
+
+body.page-settings .settings-field input:focus,
+body.page-settings .settings-field select:focus,
+body.page-settings .settings-field textarea:focus,
+body.page-settings select.s-alimento__select:focus {
+    border-color: var(--goal-orange);
+    box-shadow: 0 0 0 3px rgba(217, 121, 4, .13);
+    outline: none;
+}
+
+
+body.page-settings .dash-btn--primary {
+    background: var(--goal-orange);
+    border-color: var(--goal-orange);
+    color: #fff;
+    transition: background .2s ease, transform .2s ease;
+}
+
+body.page-settings .dash-btn--primary:hover {
+    background: var(--goal-orange-dark);
+    border-color: var(--goal-orange-dark);
+    transform: translateY(-2px);
+}
+
+
+body.page-settings .dash-btn--ghost {
+    color: var(--goal-orange-dark);
+    border-color: var(--goal-orange-light);
+}
+
+body.page-settings .dash-btn--ghost:hover {
+    background: #fff1e2;
+    border-color: var(--goal-orange);
+    color: var(--goal-orange-darker);
+}
+
+
+body.page-settings .current-goal-banner {
+    background: #fff2e4;
+    border: 1px solid #edc69f;
+    color: var(--goal-orange-darker);
+}
+
+
+body.page-settings .settings-identity__row {
+    border-bottom-color: #f1dfce;
+}
+
+body.page-settings .settings-identity__row strong {
+    color: #493729;
+}
+
+
+body.page-settings .settings-msg--ok {
+    color: #a65300;
+}
+
+body.page-settings .settings-msg--error {
+    color: #a34444;
+}
+
+
+body.page-settings .settings-card.is-disabled {
+    opacity: .55;
+}
+
+
+body.page-settings .kora-header__nav a.is-active {
+    color: var(--goal-orange);
+}
+
+
+body.page-settings ::selection {
+    background: #f5d2ad;
+    color: var(--goal-orange-darkest);
+}
+
+
+@media screen and (max-width: 768px) {
+    body.page-settings .goal-metric {
+        padding: 16px 12px;
+    }
+
+    body.page-settings .settings-card {
+        border-radius: 12px;
+    }
+}
