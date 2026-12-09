@@ -2058,17 +2058,16 @@ function ageFromDateOfBirth(dob) {
     return KoraApi.getNutritionalRequirements(params || {});
   }
 
-  async function loadAvailableGoals(params) {
-    if (!window.KoraApi || !KoraApi.listNutritionalGoals) {
-      return [];
+  /**
+   * Catálogo Goal (WEIGHT_LOSS, etc.) — NO son los NutritionalGoal del usuario.
+   * Usa GET /api/business/nutritional-goals/catalog/
+   */
+  async function loadAvailableGoals() {
+    if (!window.KoraApi || !KoraApi.listGoalCatalog) {
+      throw new Error("El endpoint del catálogo de objetivos no está disponible.");
     }
-    try {
-      var data = await KoraApi.listNutritionalGoals(params || {});
-      return KoraApi.asList(data);
-    } catch (e) {
-      console.warn("Catálogo de objetivos no disponible aún:", e.message);
-      return [];
-    }
+    var data = await KoraApi.listGoalCatalog();
+    return Array.isArray(data) ? data : KoraApi.asList(data);
   }
 
   async function requestGoalProposal(payload) {
@@ -2085,9 +2084,17 @@ function ageFromDateOfBirth(dob) {
     return KoraApi.createNutritionalGoal(payload || {});
   }
 
+  /** Objetivos ya creados por el usuario (NutritionalGoal), no el catálogo. */
   async function loadCurrentGoal(userId) {
-    var goals = await loadAvailableGoals(userId ? { user_id: userId, active: true } : { active: true });
-    return goals[0] || null;
+    if (!window.KoraApi || !KoraApi.getActiveNutritionalGoal) {
+      return null;
+    }
+    try {
+      return await KoraApi.getActiveNutritionalGoal();
+    } catch (e) {
+      console.warn("No se pudo cargar el objetivo activo del usuario:", e.message);
+      return null;
+    }
   }
 
   // ---------- Dashboard & Summary helpers ----------
@@ -2145,6 +2152,435 @@ function ageFromDateOfBirth(dob) {
     container.appendChild(pre);
   }
 
+  // ---------- HU-049 Nutritional Goal page ----------
+  var GOAL_LABELS = {
+    WEIGHT_LOSS: "Pérdida de peso",
+    WEIGHT_MAINTENANCE: "Mantenimiento de peso",
+    WEIGHT_GAIN: "Aumento de peso",
+    HEALTHY_EATING: "Alimentación saludable"
+  };
+
+  function setMsg(el, text, isError) {
+    if (!el) return;
+    el.textContent = text || "";
+    el.classList.remove("settings-msg--error", "settings-msg--ok");
+    if (text) {
+      el.classList.add(isError ? "settings-msg--error" : "settings-msg--ok");
+    }
+  }
+
+  function enableCard(card, enabled) {
+    if (!card) return;
+    if (enabled) card.classList.remove("is-disabled");
+    else card.classList.add("is-disabled");
+  }
+
+  function fillProposalFields(data) {
+    var map = {
+      "prop-calories": data.calories,
+      "prop-protein": data.protein,
+      "prop-carbs": data.carbohydrates,
+      "prop-fat": data.fat,
+      "prop-fiber": data.fiber,
+      "prop-sodium": data.sodium,
+      "prop-sugar": data.sugar != null ? data.sugar : ""
+    };
+    Object.keys(map).forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.value = map[id] != null && map[id] !== "" ? map[id] : "";
+    });
+  }
+
+  function readProposalPayload(goalId) {
+    function dec(id) {
+      var el = document.getElementById(id);
+      var raw = el ? String(el.value || "").trim().replace(",", ".") : "";
+      if (raw === "") return null;
+      var n = Number(raw);
+      if (isNaN(n)) return null;
+      // Backend espera Decimal serializable; enviamos string con 2 decimales
+      return (Math.round(n * 100) / 100).toFixed(2);
+    }
+    var endEl = document.getElementById("goal-end-date");
+    return {
+      goal_id: goalId,
+      calories: dec("prop-calories"),
+      protein: dec("prop-protein"),
+      carbohydrates: dec("prop-carbs"),
+      fat: dec("prop-fat"),
+      fiber: dec("prop-fiber"),
+      sodium: dec("prop-sodium"),
+      sugar: dec("prop-sugar"),
+      end_date: endEl ? String(endEl.value || "").trim() : ""
+    };
+  }
+
+  function todayIso() {
+    return localDateStr(new Date());
+  }
+
+  /** Carga el progreso de hoy; si hay target, el usuario tiene objetivo activo en el periodo. */
+  async function fetchTodayGoalProgress() {
+    if (!window.KoraApi || !KoraApi.getNutritionalProgress) return null;
+    var today = todayIso();
+    try {
+      return await KoraApi.getNutritionalProgress({
+        start_date: today,
+        end_date: today
+      });
+    } catch (err) {
+      var status = err && err.status;
+      var msg = (err && err.message) || "";
+      if (status === 404 || /goals were found|profile not found/i.test(msg)) {
+        return null;
+      }
+      console.warn("[goal-page] progress:", msg || err);
+      return null;
+    }
+  }
+
+  async function initNutritionalGoalPage() {
+    var selectEl = document.getElementById("goal-select");
+    if (!selectEl || !window.KoraApi) return;
+
+    var reqMsg = document.getElementById("req-message");
+    var propMsg = document.getElementById("proposal-message");
+    var confMsg = document.getElementById("confirm-message");
+    var cardProposal = document.getElementById("card-proposal");
+    var cardConfirm = document.getElementById("card-confirm");
+    var selectedGoalId = null;
+    var catalogList = [];
+    var currentGoal = null;
+    var activeMsg = document.getElementById("active-goal-message");
+    var wizardEl = document.getElementById("goal-wizard");
+    var bannerEl = document.getElementById("current-goal-banner");
+    var btnCancel = document.getElementById("btn-cancel-change");
+
+    // Min end_date = today
+    var endDateEl = document.getElementById("goal-end-date");
+    if (endDateEl) {
+      endDateEl.min = localDateStr(new Date());
+    }
+
+    // 0) Objetivo activo guardado: se consulta primero y en paralelo con lo demás.
+    var activeLoad = loadActiveGoal();
+
+    // 1) Load energy requirements
+    try {
+      var req = await getRequirements();
+      var er = (req && req.energy_requirements) || {};
+      var reeEl = document.getElementById("req-ree");
+      var tdeeEl = document.getElementById("req-tdee");
+      var metaEl = document.getElementById("req-meta");
+      if (reeEl) reeEl.textContent = er.ree_kcal_per_day != null ? er.ree_kcal_per_day : "—";
+      if (tdeeEl) tdeeEl.textContent = er.tdee_kcal_per_day != null ? er.tdee_kcal_per_day : "—";
+      if (metaEl) {
+        var parts = [];
+        if (req.age != null) parts.push("Edad: " + req.age + " años");
+        if (req.sex) parts.push("Sexo: " + (req.sex === "MALE" ? "Hombre" : "Mujer"));
+        if (req.activity_level) parts.push("Actividad: " + req.activity_level);
+        if (req.activity_factor) parts.push("Factor: " + req.activity_factor);
+        metaEl.textContent = parts.join(" · ");
+      }
+      setMsg(reqMsg, "", false);
+    } catch (err) {
+      setMsg(reqMsg, errorMessage(err, "No se pudieron calcular los requerimientos energéticos. Completa tu perfil y fecha de nacimiento."), true);
+    }
+
+    // Catalog for select — Goal (catálogo), NO NutritionalGoal del usuario
+    // Fallback con UUID reales del seed de este entorno (docker shell).
+    var FALLBACK_CATALOG = [
+      { id: "1b861558-14d9-4ad9-82fa-5b68f35ade20", name: "WEIGHT_LOSS", description: "Pérdida de peso" },
+      { id: "d0aca8c9-4c41-4780-8080-47f5ccb63c78", name: "WEIGHT_MAINTENANCE", description: "Mantenimiento de peso" },
+      { id: "2e203c4f-d713-4f05-a6a4-4be0e4d2d5f2", name: "WEIGHT_GAIN", description: "Aumento de peso" },
+      { id: "03588c93-4f1b-436b-bfa2-445b70c9c1b0", name: "HEALTHY_EATING", description: "Alimentación saludable" }
+    ];
+
+    function populateGoalSelect(catalog) {
+      catalogList = catalog || [];
+      selectEl.innerHTML = '<option value="">Seleccionar objetivo…</option>';
+      catalog.forEach(function (g) {
+        var opt = document.createElement("option");
+        opt.value = g.id;
+        opt.textContent = GOAL_LABELS[g.name] || g.description || g.name || "Objetivo";
+        opt.dataset.name = g.name || "";
+        selectEl.appendChild(opt);
+      });
+    }
+
+    selectEl.innerHTML = '<option value="">Cargando objetivos…</option>';
+    selectEl.disabled = true;
+    try {
+      var catalog = await loadAvailableGoals();
+      if (!catalog || !catalog.length) {
+        console.warn("Catálogo vacío desde API; usando fallback local.");
+        catalog = FALLBACK_CATALOG;
+      }
+      populateGoalSelect(catalog);
+    } catch (err) {
+      console.error("Error cargando catálogo de objetivos:", err);
+      // Si el endpoint falla (404/403/etc.), usamos los UUID conocidos del seed
+      populateGoalSelect(FALLBACK_CATALOG);
+      setMsg(
+        propMsg,
+        "Catálogo por API no disponible; se usan los objetivos locales del entorno. " +
+          (err && err.message ? err.message : ""),
+        false
+      );
+    } finally {
+      selectEl.disabled = false;
+    }
+    if (currentGoal) renderActiveGoal(currentGoal); // resuelve el nombre del tipo con el catálogo
+
+    // 2) Generate proposal
+    var btnProp = document.getElementById("btn-generate-proposal");
+    if (btnProp) {
+      btnProp.addEventListener("click", async function () {
+        var goalId = selectEl.value;
+        if (!goalId) {
+          setMsg(propMsg, "Selecciona un objetivo del catálogo.", true);
+          return;
+        }
+        setMsg(propMsg, "Generando propuesta…", false);
+        btnProp.disabled = true;
+        try {
+          var proposal = await requestGoalProposal({ goal_id: goalId });
+          selectedGoalId = goalId;
+          fillProposalFields(proposal);
+          enableCard(cardProposal, true);
+          enableCard(cardConfirm, true);
+          setMsg(propMsg, "Propuesta generada. Puedes editar los valores y confirmar.", false);
+        } catch (err) {
+          setMsg(propMsg, errorMessage(err, "No se pudo generar la propuesta."), true);
+          enableCard(cardProposal, false);
+          enableCard(cardConfirm, false);
+        } finally {
+          btnProp.disabled = false;
+        }
+      });
+    }
+
+    // ---------- Objetivo activo guardado ----------
+    function fmtVal(v) {
+      var n = Number(v);
+      if (isNaN(n)) return String(v);
+      return String(Math.round(n * 10) / 10);
+    }
+
+    function setAg(id, value, suffix) {
+      var el = document.getElementById(id);
+      if (!el) return;
+      if (value == null || value === "") {
+        el.textContent = "—";
+        return;
+      }
+      el.textContent = suffix ? fmtVal(value) + " " + suffix : String(value);
+    }
+
+    function goalCatalogId(goal) {
+      if (!goal) return null;
+      if (goal.goal_id) return goal.goal_id;
+      if (goal.goal && typeof goal.goal === "object") return goal.goal.id || null;
+      if (typeof goal.goal === "string") return goal.goal;
+      return null;
+    }
+
+    function renderActiveGoal(goal) {
+      var card = document.getElementById("card-active-goal");
+      currentGoal = goal || null;
+      if (bannerEl) bannerEl.hidden = true;
+      if (!goal) {
+        if (card) card.hidden = true;
+        if (wizardEl) wizardEl.hidden = false;
+        if (btnCancel) btnCancel.hidden = true;
+        return;
+      }
+      setAg("ag-type", KoraApi.goalLabel(goal, catalogList));
+      setAg("ag-calories", goal.calories, "kcal");
+      setAg("ag-protein", goal.protein, "g");
+      setAg("ag-carbs", goal.carbohydrates, "g");
+      setAg("ag-fat", goal.fat, "g");
+      setAg("ag-fiber", goal.fiber, "g");
+      setAg("ag-sodium", goal.sodium, "mg");
+      setAg("ag-sugar", goal.sugar, "g");
+      setAg("ag-start", goal.start_date ? String(goal.start_date).slice(0, 10) : "");
+      setAg("ag-end", goal.end_date ? String(goal.end_date).slice(0, 10) : "");
+      setAg("ag-status", KoraApi.isGoalActive(goal) ? "Activo" : "Histórico");
+      if (card) card.hidden = false;
+      // Con un objetivo guardado mostramos sus valores, no el formulario vacío.
+      if (wizardEl) wizardEl.hidden = true;
+    }
+
+    /** Abre el asistente; si hay objetivo activo lo precarga para poder ajustarlo. */
+    function openWizardForChange() {
+      if (!wizardEl) return;
+      wizardEl.hidden = false;
+      if (btnCancel) btnCancel.hidden = !currentGoal;
+
+      if (currentGoal) {
+        var gid = goalCatalogId(currentGoal);
+        if (!gid) {
+          // Resolver por nombre del tipo contra las opciones del select
+          var nm = currentGoal.goal_name || (currentGoal.goal && currentGoal.goal.name) || "";
+          Array.prototype.forEach.call(selectEl.options, function (o) {
+            if (nm && o.dataset && o.dataset.name === nm) gid = o.value;
+          });
+        }
+        if (gid) {
+          selectEl.value = gid;
+          selectedGoalId = gid;
+          fillProposalFields(currentGoal);
+          enableCard(cardProposal, true);
+          enableCard(cardConfirm, true);
+          if (endDateEl && currentGoal.end_date) {
+            var e = String(currentGoal.end_date).slice(0, 10);
+            if (e >= localDateStr(new Date())) endDateEl.value = e;
+          }
+          setMsg(propMsg, "Estos son tus valores actuales. Ajústalos, o elige otro objetivo y genera una nueva propuesta.", false);
+        }
+      }
+      wizardEl.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    function closeWizard() {
+      if (!wizardEl || !currentGoal) return;
+      wizardEl.hidden = true;
+      setMsg(propMsg, "", false);
+      setMsg(confMsg, "", false);
+    }
+
+    async function loadActiveGoal() {
+      if (wizardEl) wizardEl.hidden = true;
+      if (bannerEl) {
+        bannerEl.hidden = false;
+        bannerEl.textContent = "Cargando tu objetivo actual…";
+      }
+      try {
+        var goal = await KoraApi.getActiveNutritionalGoal();
+        renderActiveGoal(goal);
+        if (!goal) {
+          setMsg(propMsg, "No tienes un objetivo activo. Crea uno para empezar a medir tu avance.", false);
+        }
+      } catch (e) {
+        console.warn("[goal-page] no se pudo consultar el objetivo activo:", e);
+        // Respaldo: el endpoint de progreso expone el target del periodo.
+        var fallbackGoal = null;
+        try {
+          var existing = await fetchTodayGoalProgress();
+          var target = existing && (existing.target || existing.goals);
+          if (target && num(target.calories) > 0) {
+            fallbackGoal = {
+              goal_name: "Objetivo activo",
+              calories: target.calories,
+              protein: target.protein,
+              carbohydrates: target.carbohydrates,
+              fat: target.fat,
+              fiber: target.fiber,
+              sugar: target.sugar,
+              sodium: target.sodium,
+              is_active: true
+            };
+          }
+        } catch (e2) {
+          console.warn("[goal-page] progress fallback:", e2);
+        }
+        renderActiveGoal(fallbackGoal);
+        if (!fallbackGoal) {
+          setMsg(propMsg, errorMessage(e, "No se pudo consultar tu objetivo actual."), true);
+        }
+      }
+    }
+
+    var btnChange = document.getElementById("btn-change-goal");
+    if (btnChange) btnChange.addEventListener("click", openWizardForChange);
+    if (btnCancel) btnCancel.addEventListener("click", closeWizard);
+
+    // 4) Confirm
+    var btnConfirm = document.getElementById("btn-confirm-goal");
+    if (btnConfirm) {
+      btnConfirm.addEventListener("click", async function () {
+        if (!selectedGoalId) {
+          setMsg(confMsg, "Primero genera una propuesta.", true);
+          return;
+        }
+        var payload = readProposalPayload(selectedGoalId);
+
+        var missing = [];
+        ["calories", "protein", "carbohydrates", "fat", "fiber", "sodium", "sugar"].forEach(function (k) {
+          if (payload[k] === null || payload[k] === "") missing.push(k);
+        });
+        if (!payload.end_date) missing.push("end_date");
+        if (missing.length) {
+          setMsg(confMsg, "Completa los campos: " + missing.join(", "), true);
+          return;
+        }
+        if (Number(payload.sugar) < 0) {
+          setMsg(confMsg, "El azúcar no puede ser negativo.", true);
+          return;
+        }
+
+        // end_date no puede ser anterior a hoy (cliente)
+        if (payload.end_date < todayIso()) {
+          setMsg(confMsg, "La fecha de finalización no puede estar en el pasado.", true);
+          return;
+        }
+
+        setMsg(confMsg, "Confirmando objetivo…", false);
+        btnConfirm.disabled = true;
+        try {
+          var created = await saveNutritionalGoal(payload);
+
+          if (!created || !created.id) {
+            setMsg(
+              confMsg,
+              "El servidor no devolvió un objetivo creado. Revisa la pestaña Network (POST nutritional-goals).",
+              true
+            );
+            return;
+          }
+
+          // Mostrar de inmediato lo creado y guardarlo para que Inicio lo vea al instante.
+          var shown = Object.assign({ is_active: true }, created);
+          KoraApi.cacheActiveGoal(shown);
+          renderActiveGoal(shown);
+
+          // Reiniciar el asistente para el próximo cambio.
+          selectedGoalId = null;
+          enableCard(cardProposal, false);
+          enableCard(cardConfirm, false);
+          setMsg(confMsg, "", false);
+          setMsg(propMsg, "", false);
+
+          // El registro persistido en el backend es la fuente de verdad.
+          try {
+            var persisted = await KoraApi.getActiveNutritionalGoal();
+            if (persisted) renderActiveGoal(persisted);
+          } catch (refreshError) {
+            console.warn("[goal-page] no se pudo refrescar el objetivo guardado:", refreshError);
+          }
+
+          setMsg(
+            activeMsg,
+            "Objetivo guardado correctamente. El anterior (si había) pasó a histórico y ya se refleja en Inicio.",
+            false
+          );
+          var activeCard = document.getElementById("card-active-goal");
+          if (activeCard) activeCard.scrollIntoView({ behavior: "smooth", block: "start" });
+        } catch (err) {
+          console.error("[goal-page] error al confirmar:", err, err && err.data);
+          setMsg(confMsg, errorMessage(err, "No se pudo confirmar el objetivo."), true);
+        } finally {
+          btnConfirm.disabled = false;
+        }
+      });
+    }
+  }
+
+  function num(v) {
+    var n = Number(v);
+    return isNaN(n) ? 0 : n;
+  }
+
   // Expose for pages
   window.KoraNutrition = window.KoraNutrition || {};
   Object.assign(window.KoraNutrition, {
@@ -2160,7 +2596,8 @@ function ageFromDateOfBirth(dob) {
     loadSummaryByDateRange: loadSummaryByDateRange,
     renderNutrientProgress: renderNutrientProgress,
     initMainPanelPage: initMainPanelPage,
-    initAccountSettingsPage: initAccountSettingsPage
+    initAccountSettingsPage: initAccountSettingsPage,
+    initNutritionalGoalPage: initNutritionalGoalPage
   });
 
   document.addEventListener("DOMContentLoaded", function () {
@@ -2170,5 +2607,6 @@ function ageFromDateOfBirth(dob) {
     initNutritionalSummaryPage();
     initAccountSettingsPage();
     initMainPanelPage();
+    initNutritionalGoalPage();
   });
 })();

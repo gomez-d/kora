@@ -13,6 +13,7 @@ from .views import (
     NutritionalRequirementsView,
     NutritionalGoalProposalView,
     NutritionalGoalCreateView,
+    GoalCatalogView,
 )
 from .recognition import (
     FoodRecognitionView,
@@ -81,6 +82,11 @@ urlpatterns = [
         "nutritional-goals/proposal/",
         NutritionalGoalProposalView.as_view(),
         name="nutritional-goal-proposal"
+    ),
+    path(
+        "nutritional-goals/catalog/",
+        GoalCatalogView.as_view(),
+        name="nutritional-goal-catalog"
     ),
     path(
         "nutritional-goals/",

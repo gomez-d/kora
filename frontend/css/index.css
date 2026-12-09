@@ -1,0 +1,357 @@
+
+/* =====================================================
+   KORA - ESTILOS EXCLUSIVOS DEL INDEX
+   ===================================================== */
+
+
+/* =====================================================
+   1. FUNCIONALIDADES
+   Distribución de dos tarjetas por fila
+   ===================================================== */
+
+.index-features {
+    overflow: visible;
+}
+
+.index-features .swiper-wrapper {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px;
+    transform: none !important;
+    height: auto;
+}
+
+.index-features .swiper-slide {
+    width: 100% !important;
+    height: 100%;
+    margin: 0 !important;
+}
+
+.index-features .menublock-item {
+    height: 100%;
+    min-height: 190px;
+    padding: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    border-radius: 12px;
+    background: #f5f3ed;
+    transition: transform 0.25s ease,
+                box-shadow 0.25s ease;
+}
+
+.index-features .menublock-item:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.07);
+}
+
+.index-features .menublock-item__text {
+    flex: 1;
+    min-width: 0;
+}
+
+.index-features .menublock-item__text h5 {
+    margin-bottom: 12px;
+    font-size: 2rem;
+}
+
+.index-features .menublock-item__text p {
+    margin-bottom: 0;
+    font-size: 1.5rem;
+    line-height: 1.7;
+}
+
+.index-features .menublock-item__price-wrap {
+    flex-shrink: 0;
+}
+
+
+/* =====================================================
+   2. EQUIPO
+   Fotografías pequeñas, uniformes y circulares
+   ===================================================== */
+
+#equipo .menublock-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 16px;
+    height: 100%;
+    padding: 25px 20px;
+}
+
+#equipo .menublock-item__thumb {
+    width: 100px;
+    height: 100px;
+    min-width: 100px;
+    overflow: hidden;
+    border-radius: 50%;
+    margin: 0 auto;
+}
+
+#equipo .menublock-item__thumb img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+    border-radius: 50%;
+}
+
+#equipo .menublock-item__text {
+    width: 100%;
+    text-align: center;
+}
+
+#equipo .menublock-item__text h5 {
+    margin-bottom: 8px;
+}
+
+#equipo .menublock-item__text p {
+    margin-bottom: 0;
+}
+
+#equipo .menublock-item__price-wrap {
+    display: none;
+}
+
+
+/* =====================================================
+   3. RESPONSIVE
+   ===================================================== */
+
+@media screen and (max-width: 768px) {
+
+    .index-features .swiper-wrapper {
+        grid-template-columns: 1fr;
+        gap: 16px;
+    }
+
+    .index-features .menublock-item {
+        min-height: 150px;
+        padding: 22px;
+    }
+
+    .index-features .menublock-item__text h5 {
+        font-size: 1.8rem;
+    }
+
+    .index-features .menublock-item__text p {
+        font-size: 1.4rem;
+    }
+
+    #equipo .menublock-item__thumb {
+        width: 90px;
+        height: 90px;
+        min-width: 90px;
+    }
+
+}
+
+@media screen and (max-width: 480px) {
+
+    #equipo .menublock-item__thumb {
+        width: 80px;
+        height: 80px;
+        min-width: 80px;
+    }
+
+}
+
+/* =====================================================
+   4. IMAGEN DE ARQUITECTURA
+   ===================================================== */
+
+#arquitectura .s-about__content-media {
+    width: 100%;
+    max-width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+#arquitectura .s-about__media-big {
+    display: block;
+    width: 100%;
+    max-width: 1100px;
+    height: auto;
+    max-height: none;
+    object-fit: contain;
+    margin: 0 auto;
+}
+
+#arquitectura .s-about__media-small {
+    display: none;
+}
+
+
+/* =====================================================
+   5. EQUIPO DE DESARROLLO
+   Tres integrantes en una fila horizontal
+   ===================================================== */
+
+#equipo .s-menublock__slider {
+    overflow: visible;
+}
+
+#equipo .swiper-wrapper {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 25px;
+    transform: none !important;
+    height: auto;
+}
+
+#equipo .swiper-slide {
+    width: 100% !important;
+    height: 100%;
+    margin: 0 !important;
+}
+
+#equipo .menublock-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    text-align: center;
+    height: 100%;
+    padding: 25px 15px;
+}
+
+#equipo .menublock-item__thumb {
+    width: 100px;
+    height: 100px;
+    min-width: 100px;
+    margin: 0 auto 15px;
+    overflow: hidden;
+    border-radius: 50%;
+}
+
+#equipo .menublock-item__thumb img {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: cover;
+    object-position: center;
+    border-radius: 50%;
+}
+
+#equipo .menublock-item__text {
+    width: 100%;
+    text-align: center;
+}
+
+#equipo .menublock-item__price-wrap {
+    display: none;
+}
+
+
+/* =====================================================
+   6. RESPONSIVE
+   ===================================================== */
+
+@media screen and (max-width: 768px) {
+
+    #arquitectura .s-about__media-big {
+        width: 100%;
+    }
+
+    #equipo .swiper-wrapper {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 15px;
+    }
+
+}
+
+@media screen and (max-width: 480px) {
+
+    #equipo .swiper-wrapper {
+        grid-template-columns: 1fr;
+    }
+
+}
+
+
+
+#equipo .menublock-item__thumb {
+    width: 300px;
+    height: 300px;
+    min-width: 300px;
+    margin: 0 auto 20px;
+    overflow: hidden;
+    border-radius: 50%;
+}
+
+#equipo .menublock-item__thumb img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+    border-radius: 50%;
+}
+
+
+@media screen and (max-width: 768px) {
+    #equipo .menublock-item__thumb {
+        width: 200px;
+        height: 200px;
+        min-width: 200px;
+    }
+}
+
+
+@media screen and (max-width: 480px) {
+    #equipo .menublock-item__thumb {
+        width: 140px;
+        height: 140px;
+        min-width: 140px;
+    }
+}
+
+#equipo .menublock-item__thumb {
+    width: 300px !important;
+    height: 300px !important;
+    min-width: 300px !important;
+    max-width: 300px !important;
+    flex: 0 0 300px !important;
+    margin: 0 auto 20px !important;
+    overflow: hidden !important;
+    border-radius: 50% !important;
+}
+
+#equipo .menublock-item__thumb img {
+    display: block !important;
+    width: 100% !important;
+    height: 100% !important;
+    max-width: none !important;
+    max-height: none !important;
+    object-fit: cover !important;
+    border-radius: 50% !important;
+}
+
+#equipo .menublock-item {
+    overflow: visible !important;
+}
+
+@media (max-width: 768px) {
+    #equipo .menublock-item__thumb {
+        width: 200px !important;
+        height: 200px !important;
+        min-width: 200px !important;
+        max-width: 200px !important;
+        flex-basis: 200px !important;
+    }
+}
+
+@media (max-width: 480px) {
+    #equipo .menublock-item__thumb {
+        width: 140px !important;
+        height: 140px !important;
+        min-width: 140px !important;
+        max-width: 140px !important;
+        flex-basis: 140px !important;
+    }
+}

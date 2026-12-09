@@ -15,12 +15,13 @@
   </p>
 
   <p>
-    A project focused on managing and accessing food and nutrition-related information.<br>
-    The system aims to provide users with easy access to nutritional information and tools for managing the food catalog.
+    A microservices-based platform for nutrition management and tracking.<br>
+    It allows users to register ingredients, access nutritional information, define goals,<br>
+    and leverage artificial intelligence for food analysis and identification.
   </p>
 
   <p>
-    🚧 <strong>Project in Development</strong> 🚧
+    🚧 <strong>Academic project under active development</strong> 🚧
   </p>
 
 </div>
@@ -35,6 +36,8 @@
 
 ![Status](https://img.shields.io/badge/Status-In%20Development-orange?style=for-the-badge)
 ![Academic](https://img.shields.io/badge/Project-Academic-blue?style=for-the-badge)
+![Architecture](https://img.shields.io/badge/Architecture-Microservices-purple?style=for-the-badge)
+![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=for-the-badge&logo=docker&logoColor=white)
 ![GitHub](https://img.shields.io/badge/GitHub-181717?style=for-the-badge&logo=github)
 
 </div>
@@ -54,14 +57,13 @@
 4. [🏗️ Architecture](#️-architecture)
 5. [🛠️ Technologies](#️-technologies)
 6. [📁 Project Structure](#-project-structure)
-7. [🚀 Installation](#-installation)
+7. [🚀 Installation & Containerization](#-installation--containerization)
 8. [👥 Team](#-team)
-9. [📊 Project Status](#-project-status)
+9. [📊 Project Status & Versions](#-project-status--versions)
 10. [🗺️ Roadmap](#️-roadmap)
 11. [📚 Documentation](#-documentation)
 12. [🤝 Workflow](#-workflow)
 13. [📌 Notes](#-notes)
-14. [🐳 Containerization](#-containerization-hu-023)
 
 </details>
 
@@ -71,11 +73,16 @@
 
 **Kora** is a platform designed to manage and track information related to food and nutrition.
 
-The project integrates different software components to provide users with tools for exploring food information, recording meals, and tracking their eating habits.
+Unlike applications focused exclusively on recording consumed meals, Kora allows users to:
 
-Additionally, the platform is designed to integrate **artificial intelligence services** to provide intelligent analysis tools.
+- Register **ingredients before cooking**.
+- Access a **food catalog** with nutritional information.
+- Define and track **nutritional goals**.
+- Use **artificial intelligence** for image-based food identification and recommendations.
 
-> 💡 **Kora** combines web development, databases, APIs, microservices, and artificial intelligence in a single project.
+The system is built using a **microservices architecture** (the project's official and fixed architectural decision), which separates responsibilities and allows the platform to evolve across different versions without changing its overall structure.
+
+> 💡 **Kora** combines web development, databases, APIs, microservices, Redis, Docker, and artificial intelligence in a single academic project.
 
 ---
 
@@ -83,82 +90,126 @@ Additionally, the platform is designed to integrate **artificial intelligence se
 
 To develop a platform that centralizes tools related to food and nutrition, allowing users to maintain an organized record of their eating habits.
 
-The project aims to integrate:
+The project integrates:
 
 - 🥗 Nutritional information about food.
-- 🍽️ Meal logging.
-- 📋 Diet management.
-- 🎯 Nutritional goals.
-- 📊 Dietary tracking.
-- 🤖 Artificial intelligence-based analysis.
+- 🍽️ Food consumption and ingredient logging.
+- 📋 User profile and nutritional goal management.
+- 📊 Nutritional tracking and history.
+- 🤖 AI-powered analysis and identification (ML + LLM).
 - 🌐 Access through a web application.
 
 ---
 
 ## ✨ Features
 
-> Some features are still in the design or development stages.
-
 ### 🥗 Food Information
 
-- Browse food items.
-- Access nutritional information.
-- Organize and manage the food catalog.
+- Food catalog browsing and management.
+- Access to detailed nutritional information.
 
-### 🍽️ Meal Logging
+### 🍽️ Meal / Ingredient Logging
 
-- Record consumed food items.
-- Organize meals.
-- View meal history.
+- Logging consumed foods or ingredients intended for future use.
+- Meal organization and consumption history.
 
-### 📋 Diets
+### 📋 Nutritional Profile & Goals
 
-- Create and manage diets.
-- Organize food items within plans.
-- Track goals.
+- User nutritional profile configuration.
+- Goal definition and tracking.
 
 ### 🤖 Artificial Intelligence
 
-- Analyze food images.
-- Identify food items using AI models.
-- Integrate intelligent services into the platform.
+- Image-based food identification using Machine Learning.
+- Language model (LLM) processing for recommendations and analysis.
+- Encapsulated integration within a dedicated microservice.
 
 ### 📊 Tracking
 
-- Visualize nutritional information.
-- Review meal history.
-- Track nutritional goals.
+- Nutritional information visualization.
+- Activity history and AI results.
+- Goal tracking.
 
 ---
 
 ## 🏗️ Architecture
 
-Kora is organized into different components to separate system responsibilities and support modular development.
+Kora uses a **microservices-based architecture** (an official and established decision maintained by the development team).
+
+### Main Components
+
+| Component | Responsibility |
+|---|---|
+| **Frontend** | User interface (HTML/CSS/JS) |
+| **API Gateway** | Single entry point to the backend (Django + DRF) |
+| **svc-identity** | User management, registration, login, JWT, roles, and permissions |
+| **svc-business** | Nutritional domain: profiles, catalog, consumption, calculations, and goals |
+| **svc-unstructured-data** | Flexible data, logs, histories, and AI results (MongoDB) |
+| **svc-ai** | Integration with ML and LLM models (FastAPI) |
+| **PostgreSQL** | Two independent databases (identity and business) |
+| **MongoDB** | Unstructured data storage |
+| **Redis** | Asynchronous communication (business ↔ AI) |
+| **External Models** | LLM (e.g., Groq) and Machine Learning models |
+
+### General Flow
+
+```text
+User ↔ Frontend ↔ API Gateway
+                       ├── svc-identity  ↔ PostgreSQL (identity)
+                       └── svc-business  ↔ PostgreSQL (business)
+                               ↕
+                     svc-unstructured-data ↔ MongoDB
+                               ↕
+                          svc-ai ↔ Redis ↔ svc-business
+                               ↕
+                      External ML / LLM Models
+```
+
+- The **Frontend never communicates directly** with microservices or databases.
+- All backend requests go through the **API Gateway**.
+- Redis is used for asynchronous communication (especially starting with Version 3).
+- The logical architecture **remains unchanged** across all four versions; only the implementation level, security, resilience, and deployment evolve.
+
+> 📐 The official architecture diagram (exported from Figma) must be placed in `docs/images/architecture.png`.
 
 ---
 
 ## 🛠️ Technologies
 
-### Backend
+### Frontend
+
+![HTML5](https://img.shields.io/badge/HTML5-E34F26?style=for-the-badge&logo=html5&logoColor=white)
+![CSS3](https://img.shields.io/badge/CSS3-1572B6?style=for-the-badge&logo=css3&logoColor=white)
+![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black)
+
+### Backend / API Gateway & Microservices
 
 ![Django](https://img.shields.io/badge/Django-092E20?style=for-the-badge&logo=django&logoColor=white)
+![DRF](https://img.shields.io/badge/Django%20REST-Framework-red?style=for-the-badge)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white)
 ![Python](https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white)
+![JWT](https://img.shields.io/badge/JWT-000000?style=for-the-badge&logo=jsonwebtokens&logoColor=white)
 
-### Databases
+### Databases & Messaging
 
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)
 ![MongoDB](https://img.shields.io/badge/MongoDB-47A248?style=for-the-badge&logo=mongodb&logoColor=white)
-
-### Development
-
-![Git](https://img.shields.io/badge/Git-F05032?style=for-the-badge&logo=git&logoColor=white)
-![GitHub](https://img.shields.io/badge/GitHub-181717?style=for-the-badge&logo=github&logoColor=white)
+![Redis](https://img.shields.io/badge/Redis-DC382D?style=for-the-badge&logo=redis&logoColor=white)
 
 ### Artificial Intelligence
 
-![Python](https://img.shields.io/badge/AI-Python-3776AB?style=for-the-badge&logo=python&logoColor=white)
+![Groq](https://img.shields.io/badge/Groq-LLM-orange?style=for-the-badge)
+![OpenCV](https://img.shields.io/badge/OpenCV-5C3EE8?style=for-the-badge&logo=opencv&logoColor=white)
+![NumPy](https://img.shields.io/badge/NumPy-013243?style=for-the-badge&logo=numpy&logoColor=white)
 
-> Technologies may be updated as the different system components are defined and implemented.
+### Infrastructure & DevOps
+
+![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)
+![Docker Compose](https://img.shields.io/badge/Docker%20Compose-2496ED?style=for-the-badge&logo=docker&logoColor=white)
+![Git](https://img.shields.io/badge/Git-F05032?style=for-the-badge&logo=git&logoColor=white)
+![GitHub](https://img.shields.io/badge/GitHub-181717?style=for-the-badge&logo=github)
+
+> Future versions are expected to include deployment on **Google Cloud** (Cloud Run, Cloud SQL, Artifact Registry, Secret Manager, and CI/CD).
 
 ---
 
@@ -167,313 +218,186 @@ Kora is organized into different components to separate system responsibilities 
 ```text
 Kora/
 │
-├── backend/
-│   └── Main logic and API
+├── api-gateway/                 # API Gateway (Django + DRF)
+├── svc-identity/                # Identity microservice + JWT + RBAC
+├── svc-business/                # Nutritional domain microservice
+├── svc-unstructured-data/       # Unstructured data (MongoDB)
+├── svc-ai/                      # AI microservice (FastAPI + worker)
 │
-├── frontend/
-│   └── Web application
+├── frontend/                    # Web application (HTML/CSS/JS)
 │
-├── services/
-│   └── Services and microservices
-│
-├── database/
-│   └── General database resources
-│
-├── postgres/
-│   └── PostgreSQL configuration
-│
-├── mongodb/
-│   └── MongoDB configuration
+├── docker/
+│   └── postgres/                # Database initialization scripts
 │
 ├── docs/
-│   ├── images/
-│   └── Project documentation
+│   ├── images/                  # Logo + architecture diagram (Figma)
+│   ├── api/                     # API documentation
+│   ├── architecture/            # Architecture decisions and notes
+│   ├── microservices/           # Microservice-specific documentation
+│   ├── security/                # Security configuration and secrets
+│   └── user-stories/            # User stories
 │
+├── docker-compose.yml           # Complete local environment
 └── README.md
 ```
 
 ---
 
-## 🐳 Containerization 
+## 🚀 Installation & Containerization
 
-Kora V1 runs locally using Docker Compose. The environment includes the frontend, API Gateway, backend microservices, PostgreSQL, and MongoDB.
+Kora runs locally using **Docker Compose**. The environment includes the Frontend, API Gateway, all four microservices, PostgreSQL, MongoDB, and Redis.
 
 ### Requirements
 
-Before starting the environment, install:
-
-- Docker Desktop on Windows, or Docker Engine on Linux.
+- Docker Desktop (Windows) or Docker Engine (Linux).
 - Docker Compose v2.
-- Git, to clone the repository.
-
-On Windows, make sure Docker Desktop is running before executing the commands.
+- Git.
 
 ### Configuration
 
-The AI microservice requires an environment file at `svc-ai/.env`, as specified in `docker-compose.yml`.
+The AI microservice requires a `svc-ai/.env` file (which must not be uploaded to the repository). Configure the required environment variables (for example, the Groq API key).
 
-Create this file and configure the environment variables required by the AI service. For example, if the application uses a Groq API key, configure the variable name expected by the service. Do not commit API keys or other secrets to the repository.
+**Never commit secrets.**
 
-### Starting the Environment
-
-Open a terminal in the repository root directory and run:
+### Start the Environment
 
 ```bash
 docker compose config
 docker compose up --build -d
 ```
 
-The first command validates and resolves the Compose configuration. The second builds the service images and starts the containers in the background.
+### Services and Ports (Local Reference)
 
-To check the container status, run:
-
-```bash
-docker compose ps
-```
-
-To inspect the logs, run:
-
-```bash
-docker compose logs --tail=50
-```
-
-To follow the logs in real time, run:
-
-```bash
-docker compose logs -f
-```
-
-Press `Ctrl+C` to stop following the logs. This does not stop the containers.
-
-### Services and Ports
-
-| Service | Local address / port |
+| Service | Local Address |
 |---|---|
 | Frontend | http://localhost:5500 |
 | API Gateway | http://localhost:8000 |
 | Identity Service | http://localhost:8001 |
 | Business Service | http://localhost:8002 |
-| AI Service | http://localhost:8003 |
-| Unstructured Data Service | http://localhost:8004 |
-| PostgreSQL | `localhost:5432` |
-| MongoDB | `localhost:27017` |
+| Unstructured Data Service | http://localhost:8003 |
+| AI Service | http://localhost:8004 |
+| PostgreSQL | localhost:5432 |
+| MongoDB | localhost:27017 |
+| Redis | localhost:6379 |
 
-The frontend is served through its Docker container on port `5500`. The API Gateway routes requests to the backend services.
+### Databases
 
-Within the Docker Compose network, services communicate using their Compose service names and internal ports. For example, the Gateway accesses the Identity Service at `http://svc-identity:8000`.
+- PostgreSQL: `kora_identity` and `kora_business` (initialized through scripts in `docker/postgres/`).
+- MongoDB: `kora_unstructured` database (unstructured data service).
 
-### Database Initialization
-
-PostgreSQL uses the `docker/postgres/init.sql` script to initialize the databases when the PostgreSQL data directory is first created.
-
-The configured databases are:
-
-- `kora_identity`
-- `kora_business`
-
-The PostgreSQL container uses the `postgres_data` volume to persist its data.
-
-MongoDB stores its data in the `mongo_data` volume and uses the `kora_unstructured` database for the unstructured-data service.
-
-### Verification
-
-Check that the containers are running:
+### Useful Commands
 
 ```bash
 docker compose ps
-```
-
-Verify the frontend responds:
-
-```bash
-curl -I http://localhost:5500
-```
-
-Verify the AI service's FastAPI documentation responds, if enabled:
-
-```bash
-curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8003/docs
-```
-
-An HTTP `200` response indicates that the requested page is available. Other endpoints should be checked against the routes actually implemented by each service.
-
-### Stopping the Environment
-
-To stop the containers without deleting persisted database data, run:
-
-```bash
+docker compose logs --tail=50
+docker compose logs -f
 docker compose down
+docker compose down -v          # Deletes volumes (WARNING: all stored data is removed!)
+docker compose up --build -d <service>
 ```
 
-To start the existing environment again without rebuilding the images, run:
-
-```bash
-docker compose up -d
-```
-
-To stop the environment and delete its named data volumes, run:
-
-```bash
-docker compose down -v
-```
-
-**Warning:** The `-v` option removes the named PostgreSQL and MongoDB volumes. Persisted database data will be lost.
-
-### Rebuilding a Service
-
-To rebuild and restart a specific service after changing its code, run:
-
-```bash
-docker compose up --build -d frontend
-```
-
-Replace `frontend` with the name of the service you want to rebuild. To rebuild all services, run:
-
-```bash
-docker compose up --build -d
-```
-
-### Dockerfiles
-
-Each application service is built using its own Dockerfile:
-
-- `api-gateway/Dockerfile`
-- `svc-identity/Dockerfile`
-- `svc-business/Dockerfile`
-- `svc-ai/Dockerfile`
-- `svc-unstructured-data/Dockerfile`
-- `frontend/Dockerfile`
-
-### Troubleshooting
-
-- **Docker is not running:** Start Docker Desktop or the Docker Engine service.
-- **Port already in use:** Stop the process occupying the required port or change the host port mapping in `docker-compose.yml`.
-- **AI service fails to start:** Verify that `svc-ai/.env` exists and contains the required variables.
-- **Database connection errors:** Check the database container health and inspect service logs.
-- **Changes are not reflected:** Rebuild the affected service using `docker compose up --build -d <service-name>`.
-
-
-
-### 📋 Requirements
-
-Before getting started, make sure you have the following installed:
-
-- 🐍 Python
-- 🐘 PostgreSQL
-- 🍃 MongoDB
-- 🐙 Git
-- 💻 A code editor
-
-### 📥 Clone the Repository
-
-```bash
-git clone https://github.com/YOUR-USERNAME/Kora.git
-```
-
-### 📂 Navigate to the Project
-
-```bash
-cd Kora
-```
-
-### ⚙️ Configuration
-
-The specific configuration instructions for each component are documented in their respective directories.
-
-> ⚠️ **Note:** Installation instructions will be updated as the configuration of the different project modules is completed.
+Each microservice has its own `Dockerfile`. The environment is reproducible and is expected to evolve toward deployment on Google Cloud Run in Version 4.
 
 ---
 
 ## 👥 Team
 
-Kora is collaboratively developed as an academic project.
+Kora is collaboratively developed as an **academic project**.
 
-<div align="center">
-
-| 👤 Team Member | 💻 GitHub | 🧩 Area |
-| :---: | :---: | :---: |
+| 👤 Member | 💻 GitHub | 🧩 Role |
+|---|---|---|
 | **Alondra López** | [@Alondralopez](https://github.com/Alondralopez) | Development |
-| **Daniel Gomez** | [@gomez-d](https://github.com/gomez-d) | Development |
+| **Daniel Gomez** | [@gomez-d](https://github.com/gomez-d) | Development / SM |
 | **Maritza Santibáñez** | [@Santibanez-22420423](https://github.com/Santibanez-22420423) | Development |
 
-</div>
+**Product Owners:** Alondra, Maritza, and Daniel  
+**Scrum Master:** Daniel  
+**Institution:** Instituto Tecnológico de México – Campus Jiquilpan
 
 ---
 
-## 📊 Project Status
+## 📊 Project Status & Versions
 
-🚧 **In Development**
+The logical architecture remains fixed. What changes is the implementation level:
 
-Kora is currently in the initial stages of development.
+| Version | Main Focus |
+|---|---|
+| **V1** | Functional microservices, PostgreSQL, MongoDB, synchronous AI, Docker Compose |
+| **V2** | JWT, roles, permissions, consolidated API Gateway, security |
+| **V3** | Redis, events, workers, asynchronous AI, resilience |
+| **V4** | Google Cloud deployment (Cloud Run, Cloud SQL, etc.), CI/CD, and E2E testing |
 
-### ✅ Current Progress
+### Current Status (Summary)
 
-- [x] Initial project definition.
-- [x] General architecture definition.
-- [x] Repository organization.
-- [ ] Interface design.
-- [ ] Backend implementation.
-- [ ] Database implementation.
-- [ ] Service development.
-- [ ] Artificial intelligence integration.
-- [ ] Web application development.
-- [ ] Mobile application development.
-- [ ] Integration testing.
-- [ ] Deployment.
+- [x] Official architecture definition.
+- [x] Repository organization and Docker Compose.
+- [x] API Gateway and base microservices.
+- [x] Identity (JWT / RBAC under development).
+- [x] Nutritional domain (profile, catalog, consumption, goals).
+- [x] Unstructured data and activity events.
+- [x] AI integration (FastAPI + worker + Redis).
+- [x] Functional web frontend.
+- [ ] Security hardening and production deployment (V4).
+- [ ] Complete end-to-end testing and CI/CD.
 
 ---
 
 ## 🗺️ Roadmap
 
-The roadmap will be updated as the project progresses and new features are implemented.
+The roadmap is organized into weekly sprints aligned with the project's four versions (academic period: September 24, 2026 – December 7, 2026).
+
+- **V1 – V2**: Functional foundation + authentication and authorization.
+- **V3**: Asynchronous communication and event-driven AI.
+- **V4**: Cloud deployment, automation, and final stabilization.
+
+The permanent Product Backlog epics cover: Platform/API Gateway, Identity, Nutritional Profile, Catalog, Consumption/Tracking, Unstructured Data, Artificial Intelligence, Frontend, Asynchronous Communication, and Quality/Documentation/Deployment.
 
 ---
 
 ## 📚 Documentation
 
-The project's technical and academic documentation is stored in the following directory:
+Technical and academic documentation is available in:
 
 ```text
 docs/
 ```
 
-This directory will contain materials related to:
+It includes, among other resources:
 
-- 📐 Architecture.
-- 🎨 Design.
-- 🗄️ Databases.
-- 🔗 APIs.
-- 🤖 Artificial intelligence.
-- 📋 Requirements.
-- 🧪 Testing.
-- 📖 Technical documentation.
+- Architecture and integrations (Redis, image storage, etc.).
+- APIs (Identity, Nutritional, Gateway Security, etc.).
+- Microservices (AI requirements, nutritional profiles, event catalog, etc.).
+- Security and secrets management.
+- User stories.
 
 ---
 
 ## 🤝 Workflow
 
-To keep development organized, separate branches will be used for individual features and bug fixes.
+Feature-specific and bug-fix branches are used:
 
 ```text
 main
- │
- ├── feature/
- │   ├── feature/nutrition
- │   ├── feature/auth
- │   └── feature/ai
- │
- ├── fix/
- │
- └── docs/
+│
+├── feature/
+│   ├── feature/nutrition
+│   ├── feature/auth
+│   └── feature/ai
+│
+├── fix/
+│
+└── docs/
 ```
 
-Changes will be merged into the main branch after the corresponding review.
+Changes are integrated into `main` after review.
 
 ---
 
 ## 📌 Notes
 
-Kora is an academic project currently under development. Its features, technologies, and architecture may change as implementation progresses and the system undergoes testing.
+- The **microservices architecture is official and fixed**. It must not be redesigned or replaced unless explicitly requested by the team.
+- Implementation decisions (endpoint details, serializers, specific Redis mechanisms, LLM provider, etc.) are progressively resolved **within** the boundaries of this architecture.
+- Kora is an academic project. Its features, specific technologies, and maturity level evolve with each version.
 
 ---
 
@@ -483,15 +407,14 @@ Kora is an academic project currently under development. Its features, technolog
 
 **Technology for a more organized approach to nutrition.**
 
-🚧 **Project in Development** 🚧
+🚧 **Project under development** 🚧
 
 <br>
 
-⭐ If you find this project interesting, please give the repository a star!
+⭐ If you find this project interesting, give the repository a star!
 
 <br>
 
 <a href="#readme-top">⬆️ Back to Top</a>
 
 </div>
-

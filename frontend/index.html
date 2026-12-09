@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="es" class="no-js">
 
@@ -14,6 +13,7 @@
 
     <link rel="stylesheet" href="css/vendor.css">
     <link rel="stylesheet" href="css/styles.css">
+    <link rel="stylesheet" href="css/index.css">
 
     <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
     <link rel="icon" type="image/png" sizes="32x32" href="images/k.svg">
@@ -85,6 +85,14 @@
                         <a href="#tecnologias">Tecnologías</a>
                     </li>
 
+                    <li>
+                        <a href="#versiones">Versiones</a>
+                    </li>
+
+                    <li>
+                        <a href="#equipo">Equipo</a>
+                    </li>
+
                 </ul>
 
                 <div class="s-header__nav-bottom">
@@ -104,7 +112,7 @@
         </header>
 
 
-        <!-- PRESENTACIÓN PRINCIPAL -->
+        
 
         <section id="intro" class="s-intro">
 
@@ -161,7 +169,7 @@
         </section>
 
 
-        <!-- PRESENTACIÓN DEL PROYECTO -->
+        
 
         <section id="about" class="s-about">
 
@@ -215,7 +223,8 @@
                             A partir de un catálogo de alimentos y su
                             información nutricional, la plataforma permite
                             calcular los aportes correspondientes a cada
-                            ingrediente registrado.
+                            ingrediente registrado, definir objetivos y
+                            dar seguimiento al progreso.
                         </p>
 
                         <p class="attention-getter">
@@ -223,6 +232,14 @@
                             apoyar la identificación de alimentos mediante
                             imágenes y ofrecer recomendaciones a partir
                             del contexto nutricional del usuario.
+                        </p>
+
+                        <p class="attention-getter">
+                            Todo el sistema está construido sobre una
+                            arquitectura de microservicios oficial y fija
+                            del proyecto, con Frontend, API Gateway,
+                            cuatro microservicios, PostgreSQL, MongoDB,
+                            Redis e integración con modelos de IA.
                         </p>
 
                         <div class="s-about__content-btn">
@@ -243,7 +260,7 @@
         </section>
 
 
-        <!-- FUNCIONALIDADES -->
+        
 
         <section id="funcionalidades" class="s-menublock">
 
@@ -254,16 +271,9 @@
                     <div class="s-menublock__content-header section-header">
 
                         <h2 class="text-display-title with-line">
-                            Funcionalidades principales
+                            Funcionalidades
                         </h2>
 
-                        <p class="attention-getter">
-                            Kora integra diferentes herramientas para
-                            facilitar el registro de ingredientes,
-                            administrar información nutricional y
-                            aprovechar las capacidades de la inteligencia
-                            artificial.
-                        </p>
 
                     </div>
 
@@ -272,43 +282,7 @@
             </div>
 
 
-            <div class="row">
-
-                <div class="column xl-12 menublock__slider-nav">
-
-                    <a href="#arquitectura" class="menu-link">
-                        Nuestra tecnología
-                    </a>
-
-                    <div class="menublock-buttons">
-
-                        <div class="menublock-btn-prev">
-                            <svg clip-rule="evenodd"
-                                fill-rule="evenodd"
-                                stroke-linejoin="round"
-                                stroke-miterlimit="2"
-                                viewBox="0 0 24 24"
-                                xmlns="http://www.w3.org/2000/svg">
-
-                                <path d="m9.474 5.209s-4.501 4.505-6.254 6.259c-.147.146-.22.338-.22.53s.073.384.22.53c1.752 1.754 6.252 6.257 6.252 6.257.145.145.336.217.527.217.191-.001.383-.074.53-.221.293-.293.294-.766.004-1.057l-4.976-4.976h14.692c.414 0 .75-.336.75-.75s-.336-.75-.75-.75h-14.692l4.978-4.979c.289-.289.287-.761-.006-1.054-.147-.147-.339-.221-.53-.221-.191-.001-.38.071-.525.215z"
-                                    fill-rule="nonzero"/>
-                            </svg>
-                        </div>
-
-                        <div class="menublock-btn-next">
-                            <svg clip-rule="evenodd"
-                                fill-rule="evenodd"
-                                stroke-linejoin="round"
-                                stroke-miterlimit="2"
-                                viewBox="0 0 24 24"
-                                xmlns="http://www.w3.org/2000/svg">
-
-                                <path d="m14.523 18.787s4.501-4.505 6.255-6.26c.146-.146.219-.338.219-.53s-.073-.383-.219-.53c-1.753-1.754-6.255-6.258-6.255-6.258-.144-.145-.334-.217-.524-.217-.193 0-.385.074-.532.221-.293.292-.295.766-.004 1.056l4.978 4.978h-14.692c-.414 0-.75.336-.75.75s.336.75.75.75h14.692l-4.979 4.979c-.289.289-.286.762.006 1.054.148.148.341.222.533.222.19 0 .378-.072.522-.215z"
-                                    fill-rule="nonzero"/>
-                            </svg>
-                        </div>
-
-                    </div>
+        
 
                 </div>
 
@@ -321,27 +295,24 @@
 
                     <div class="swiper-container s-menublock__slider">
 
-                        <div class="swiper-wrapper">
+                        <div class="swiper-container s-menublock__slider index-features">
 
-                            <!-- FUNCIONALIDAD 1 -->
+                            
 
                             <div class="s-menublock__slide swiper-slide">
 
                                 <div class="menublock-item">
 
-                                    <div class="menublock-item__thumb">
-                                        <img src="images/dieta.jpg"
-                                            alt="Perfil nutricional">
-                                    </div>
+                                
 
                                     <div class="menublock-item__text">
 
                                         <h5>Perfil nutricional</h5>
 
                                         <p>
-                                            Permite configurar información
-                                            y objetivos nutricionales que
-                                            sirven como contexto para las
+                                            Configura información y objetivos
+                                            nutricionales que sirven como
+                                            contexto para el resto de
                                             funcionalidades de la plataforma.
                                         </p>
 
@@ -358,25 +329,23 @@
                             </div>
 
 
-                            <!-- FUNCIONALIDAD 2 -->
+                            
 
                             <div class="s-menublock__slide swiper-slide">
 
                                 <div class="menublock-item">
 
-                                    <div class="menublock-item__thumb">
-                                        <img src="images/menu/pasta.jpg"
-                                            alt="Catálogo de alimentos">
-                                    </div>
+
 
                                     <div class="menublock-item__text">
 
                                         <h5>Catálogo de alimentos</h5>
 
                                         <p>
-                                            Consulta un catálogo de ingredientes
-                                            con información nutricional para
-                                            utilizarlos en los registros.
+                                            Consulta y gestiona el catálogo
+                                            de alimentos con su información
+                                            nutricional detallada para
+                                            cálculos precisos.
                                         </p>
 
                                     </div>
@@ -392,26 +361,22 @@
                             </div>
 
 
-                            <!-- FUNCIONALIDAD 3 -->
+                            
 
                             <div class="s-menublock__slide swiper-slide">
 
                                 <div class="menublock-item">
 
-                                    <div class="menublock-item__thumb">
-                                        <img src="images/menu/toast.jpg"
-                                            alt="Registro de ingredientes">
-                                    </div>
 
                                     <div class="menublock-item__text">
 
-                                        <h5>Registro de ingredientes</h5>
+                                        <h5>Registro de consumo</h5>
 
                                         <p>
-                                            Registra cada ingrediente
-                                            individualmente, especificando
-                                            su cantidad y unidad de medida
-                                            antes de preparar tus alimentos.
+                                            Registra ingredientes y comidas,
+                                            calcula aportes nutricionales y
+                                            mantiene un historial organizado
+                                            de tu alimentación.
                                         </p>
 
                                     </div>
@@ -427,25 +392,23 @@
                             </div>
 
 
-                            <!-- FUNCIONALIDAD 4 -->
+                            
 
                             <div class="s-menublock__slide swiper-slide">
 
                                 <div class="menublock-item">
 
-                                    <div class="menublock-item__thumb">
-                                        <img src="images/menu/icecream.jpg"
-                                            alt="Reconocimiento mediante inteligencia artificial">
-                                    </div>
+
 
                                     <div class="menublock-item__text">
 
-                                        <h5>Reconocimiento con IA</h5>
+                                        <h5>Inteligencia artificial</h5>
 
                                         <p>
-                                            Analiza fotografías para identificar
-                                            posibles ingredientes y facilitar
-                                            su selección y registro.
+                                            Identificación de alimentos por
+                                            imagen (Machine Learning) y
+                                            recomendaciones mediante modelos
+                                            de lenguaje (LLM).
                                         </p>
 
                                     </div>
@@ -461,26 +424,295 @@
                             </div>
 
 
-                            <!-- FUNCIONALIDAD 5 -->
+                            
 
                             <div class="s-menublock__slide swiper-slide">
 
                                 <div class="menublock-item">
 
-                                    <div class="menublock-item__thumb">
-                                        <img src="images/menu/yogurt.jpg"
-                                            alt="Cálculos nutricionales">
-                                    </div>
 
                                     <div class="menublock-item__text">
 
-                                        <h5>Cálculos nutricionales</h5>
+                                        <h5>Seguimiento e historial</h5>
 
                                         <p>
-                                            Obtén información sobre los
-                                            nutrientes de los ingredientes
-                                            registrados de acuerdo con
-                                            las cantidades indicadas.
+                                            Visualiza el progreso hacia tus
+                                            objetivos, revisa historiales y
+                                            resultados generados por los
+                                            procesos de IA.
+                                        </p>
+
+                                    </div>
+
+                                    <div class="menublock-item__price-wrap">
+                                        <div class="menublock-item__price">
+                                            <span></span>05
+                                        </div>
+                                    </div>
+
+                                </div>
+
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </section>
+
+
+        
+
+        <section id="arquitectura" class="s-about">
+
+            <div class="row s-about__content">
+
+                <div class="column xl-12 s-about__content-grid grid-block">
+
+                    <div class="s-about__content-header section-header">
+
+                        <h2 class="text-display-title with-line">
+                            ¿Cómo está construido Kora?
+                        </h2>
+
+                        <div class="s-about__content-header-inner">
+
+                            <p class="text-desc">
+                                Kora utiliza una arquitectura de software
+                                basada en microservicios.
+                            </p>
+
+                            <div class="s-about__content-media">
+
+                                <!-- 
+                                    IMAGEN DE ARQUITECTURA DESDE FIGMA
+                                    Coloca aquí el export del diagrama oficial:
+                                    src="images/architecture.png"
+                                -->
+                                <img class="s-about__media-big"
+                                    src="images/architecture.png"
+                                    alt="Arquitectura oficial de Kora (diagrama Figma)"
+                                    onerror="this.src='images/comida4.jpg'; this.alt='Arquitectura de microservicios de Kora (placeholder)';">
+
+                            
+
+                            </div>
+
+                        </div>
+
+                    </div>
+
+
+                    <div class="s-about__content-main">
+
+                        <p class="attention-getter">
+                            <strong>Flujo principal:</strong>
+                            Usuario ↔ Frontend ↔ API Gateway →
+                            Microservicios (Identidad / Negocio).
+                            El Frontend nunca habla directamente con los
+                            microservicios internos ni con las bases de datos.
+                        </p>
+
+                        <p class="attention-getter">
+                            <strong>Microservicios:</strong>
+                            Identidad (usuarios, JWT, roles y permisos),
+                            Negocio (perfil nutricional, catálogo, consumo,
+                            objetivos y cálculos), Datos no estructurados
+                            (historial, logs y resultados de IA en MongoDB)
+                            e IA (integración con modelos ML y LLM).
+                        </p>
+
+                        <p class="attention-getter">
+                            <strong>Persistencia y mensajería:</strong>
+                            PostgreSQL independiente para identidad y para
+                            negocio, MongoDB para datos flexibles, y Redis
+                            como mecanismo de comunicación asíncrona entre
+                            el servicio de negocio y el servicio de IA.
+                        </p>
+
+                        <p class="attention-getter">
+                            La arquitectura lógica se mantiene igual a lo
+                            largo de las cuatro versiones del proyecto.
+                            Solo evoluciona el nivel de implementación,
+                            seguridad, resiliencia y despliegue.
+                        </p>
+
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </section>
+
+
+        
+
+        <section id="tecnologias" class="s-menublock">
+
+            <div class="row s-menublock__top">
+
+                <div class="column xl-8 lg-12">
+
+                    <div class="s-menublock__content-header section-header">
+
+                        <h2 class="text-display-title with-line">
+                            Tecnologías utilizadas
+                        </h2>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <div class="row s-menublock__slider-wrap">
+
+                <div class="column xl-12">
+
+                    <div class="swiper-container s-menublock__slider">
+
+                        <div class="swiper-wrapper index-features__wrapper">
+
+                            <div class="s-menublock__slide swiper-slide">
+
+                                <div class="menublock-item">
+
+                                
+
+                                    <div class="menublock-item__text">
+
+                                        <h5>Frontend</h5>
+
+                                        <p>
+                                            HTML, CSS y JavaScript.
+                                            Interfaz de usuario y comunicación
+                                            exclusiva con el API Gateway.
+                                        </p>
+
+                                    </div>
+
+                                    <div class="menublock-item__price-wrap">
+                                        <div class="menublock-item__price">
+                                            <span></span>01
+                                        </div>
+                                    </div>
+
+                                </div>
+
+                            </div>
+
+
+                            <div class="s-menublock__slide swiper-slide">
+
+                                <div class="menublock-item">
+
+            
+
+                                    <div class="menublock-item__text">
+
+                                        <h5>Backend & Gateway</h5>
+
+                                        <p>
+                                            Python, Django y Django REST
+                                            Framework para el API Gateway,
+                                            identidad, negocio y datos no
+                                            estructurados. JWT para autenticación.
+                                        </p>
+
+                                    </div>
+
+                                    <div class="menublock-item__price-wrap">
+                                        <div class="menublock-item__price">
+                                            <span></span>02
+                                        </div>
+                                    </div>
+
+                                </div>
+
+                            </div>
+
+
+                            <div class="s-menublock__slide swiper-slide">
+
+                                <div class="menublock-item">
+
+
+
+                                    <div class="menublock-item__text">
+
+                                        <h5>Bases de datos</h5>
+
+                                        <p>
+                                            PostgreSQL (bases independientes
+                                            de identidad y negocio) y MongoDB
+                                            para información flexible y
+                                            resultados de IA.
+                                        </p>
+
+                                    </div>
+
+                                    <div class="menublock-item__price-wrap">
+                                        <div class="menublock-item__price">
+                                            <span></span>03
+                                        </div>
+                                    </div>
+
+                                </div>
+
+                            </div>
+
+
+                            <div class="s-menublock__slide swiper-slide">
+
+                                <div class="menublock-item">
+
+
+                                    <div class="menublock-item__text">
+
+                                        <h5>Redis</h5>
+
+                                        <p>
+                                            Mecanismo de comunicación
+                                            asíncrona entre el microservicio
+                                            de negocio y el de inteligencia
+                                            artificial (eventos y workers).
+                                        </p>
+
+                                    </div>
+
+                                    <div class="menublock-item__price-wrap">
+                                        <div class="menublock-item__price">
+                                            <span></span>04
+                                        </div>
+                                    </div>
+
+                                </div>
+
+                            </div>
+
+
+                            <div class="s-menublock__slide swiper-slide">
+
+                                <div class="menublock-item">
+
+
+                                    <div class="menublock-item__text">
+
+                                        <h5>Inteligencia artificial</h5>
+
+                                        <p>
+                                            Microservicio en FastAPI.
+                                            Modelos de Machine Learning para
+                                            reconocimiento de imágenes y LLM
+                                            (Groq) para procesamiento de
+                                            lenguaje y recomendaciones.
                                         </p>
 
                                     </div>
@@ -496,26 +728,22 @@
                             </div>
 
 
-                            <!-- FUNCIONALIDAD 6 -->
-
                             <div class="s-menublock__slide swiper-slide">
 
                                 <div class="menublock-item">
 
-                                    <div class="menublock-item__thumb">
-                                        <img src="images/comida3.jpg"
-                                            alt="Recomendaciones con inteligencia artificial">
-                                    </div>
+
 
                                     <div class="menublock-item__text">
 
-                                        <h5>Recomendaciones inteligentes</h5>
+                                        <h5>Contenedores & DevOps</h5>
 
                                         <p>
-                                            Integra información del perfil
-                                            y contexto nutricional para
-                                            generar recomendaciones mediante
-                                            modelos de lenguaje.
+                                            Docker y Docker Compose para
+                                            entorno local reproducible.
+                                            Cada microservicio tiene su
+                                            propio Dockerfile. Evolución
+                                            hacia Google Cloud Run (V4).
                                         </p>
 
                                     </div>
@@ -541,9 +769,9 @@
         </section>
 
 
-        <!-- ARQUITECTURA -->
+        
 
-        <section id="arquitectura" class="s-about">
+        <section id="versiones" class="s-about">
 
             <div class="row s-about__content">
 
@@ -552,32 +780,10 @@
                     <div class="s-about__content-header section-header">
 
                         <h2 class="text-display-title with-line">
-                            ¿Cómo está construido Kora?
+                            Evolución por versiones
                         </h2>
 
-                        <div class="s-about__content-header-inner">
-
-                            <p class="text-desc">
-                                Kora utiliza una arquitectura de software
-                                basada en microservicios, donde cada
-                                componente tiene responsabilidades
-                                específicas y se comunica con los demás
-                                mediante mecanismos definidos.
-                            </p>
-
-                            <div class="s-about__content-media">
-
-                                <img class="s-about__media-big"
-                                    src="images/comida4.jpg"
-                                    alt="Tecnología y alimentación">
-
-                                <img class="s-about__media-small"
-                                    src="images/comida3.jpg"
-                                    alt="Proyecto Kora">
-
-                            </div>
-
-                        </div>
+                    
 
                     </div>
 
@@ -585,39 +791,33 @@
                     <div class="s-about__content-main">
 
                         <p class="attention-getter">
-                            El Frontend es la interfaz con la que interactúa
-                            el usuario. Todas las solicitudes hacia el
-                            backend pasan por un API Gateway, que funciona
-                            como punto de entrada al sistema.
+                            <strong>Versión 1</strong> —
+                            Microservicios funcionales, PostgreSQL, MongoDB,
+                            IA síncrona, Docker y Docker Compose.
                         </p>
 
                         <p class="attention-getter">
-                            El backend está dividido en microservicios:
-                            identidad, negocio, datos no estructurados
-                            e inteligencia artificial. Cada uno mantiene
-                            responsabilidades independientes.
+                            <strong>Versión 2</strong> —
+                            JWT, roles, permisos, API Gateway consolidado
+                            y endurecimiento de seguridad.
                         </p>
 
                         <p class="attention-getter">
-                            La arquitectura utiliza PostgreSQL para los
-                            datos de identidad y negocio, MongoDB para
-                            información flexible y Redis para la
-                            comunicación asíncrona entre el servicio
-                            de negocio y el servicio de IA.
+                            <strong>Versión 3</strong> —
+                            Redis, eventos, workers/consumidores,
+                            IA asíncrona, reintentos y resiliencia.
                         </p>
 
                         <p class="attention-getter">
-                            El microservicio de IA integra modelos de
-                            Machine Learning y modelos de lenguaje
-                            externos para realizar tareas especializadas
-                            sin exponerlos directamente al usuario.
+                            <strong>Versión 4</strong> —
+                            Despliegue en Google Cloud
                         </p>
 
                         <div class="s-about__content-btn">
 
-                            <a href="#tecnologias"
+                            <a href="#equipo"
                                 class="btn btn--stroke btn--medium u-fullwidth">
-                                Conoce las tecnologías
+                                Conoce al equipo
                             </a>
 
                         </div>
@@ -631,9 +831,9 @@
         </section>
 
 
-        <!-- TECNOLOGÍAS -->
+        
 
-        <section id="tecnologias" class="s-menublock">
+        <section id="equipo" class="s-menublock">
 
             <div class="row s-menublock__top">
 
@@ -642,14 +842,13 @@
                     <div class="s-menublock__content-header section-header">
 
                         <h2 class="text-display-title with-line">
-                            Tecnologías utilizadas
+                            Equipo de desarrollo
                         </h2>
 
                         <p class="attention-getter">
-                            Para desarrollar Kora se utilizan herramientas
-                            y tecnologías especializadas en desarrollo web,
-                            servicios backend, almacenamiento de datos
-                            e inteligencia artificial.
+                            Kora es un proyecto académico desarrollado de
+                            forma colaborativa en el Instituto Tecnológico
+                            de México – Campus Jiquilpan.
                         </p>
 
                     </div>
@@ -665,25 +864,27 @@
 
                     <div class="swiper-container s-menublock__slider">
 
-                        <div class="swiper-wrapper">
+                        <div class="swiper-wrapper index-features__wrapper">
 
                             <div class="s-menublock__slide swiper-slide">
 
                                 <div class="menublock-item">
 
                                     <div class="menublock-item__thumb">
-                                        <img src="images/menu/pasta.jpg"
-                                            alt="Frontend">
+                                        <img src="images/alondra.jpeg"
+                                            alt="Alondra López">
                                     </div>
 
                                     <div class="menublock-item__text">
 
-                                        <h5>Frontend</h5>
+                                        <h5>Alondra López</h5>
 
                                         <p>
-                                            HTML, CSS y JavaScript.
-                                            Interfaz de usuario y comunicación
-                                            con el API Gateway.
+                                            Development · Product Owner
+                                            <br>
+                                            <a href="https://github.com/Alondralopez" target="_blank" rel="noopener">
+                                                @Alondralopez
+                                            </a>
                                         </p>
 
                                     </div>
@@ -704,18 +905,20 @@
                                 <div class="menublock-item">
 
                                     <div class="menublock-item__thumb">
-                                        <img src="images/menu/toast.jpg"
-                                            alt="Backend">
+                                        <img src="images/maritza.jpeg"
+                                            alt="Daniel Gomez">
                                     </div>
 
                                     <div class="menublock-item__text">
 
-                                        <h5>Backend</h5>
+                                        <h5>Daniel Gomez</h5>
 
                                         <p>
-                                            Python, Django y Django REST
-                                            Framework para el Gateway
-                                            y los microservicios.
+                                            Development · Scrum Master
+                                            <br>
+                                            <a href="https://github.com/gomez-d" target="_blank" rel="noopener">
+                                                @gomez-d
+                                            </a>
                                         </p>
 
                                     </div>
@@ -736,18 +939,20 @@
                                 <div class="menublock-item">
 
                                     <div class="menublock-item__thumb">
-                                        <img src="images/menu/icecream.jpg"
-                                            alt="Bases de datos">
+                                        <img src="images/daniel.jpeg"
+                                            alt="Maritza Santibáñez">
                                     </div>
 
                                     <div class="menublock-item__text">
 
-                                        <h5>Bases de datos</h5>
+                                        <h5>Maritza Santibáñez</h5>
 
                                         <p>
-                                            PostgreSQL para información
-                                            relacional y MongoDB para
-                                            información no estructurada.
+                                            Development · Product Owner
+                                            <br>
+                                            <a href="https://github.com/Santibanez-22420423" target="_blank" rel="noopener">
+                                                @Santibanez-22420423
+                                            </a>
                                         </p>
 
                                     </div>
@@ -755,71 +960,6 @@
                                     <div class="menublock-item__price-wrap">
                                         <div class="menublock-item__price">
                                             <span></span>03
-                                        </div>
-                                    </div>
-
-                                </div>
-
-                            </div>
-
-
-                            <div class="s-menublock__slide swiper-slide">
-
-                                <div class="menublock-item">
-
-                                    <div class="menublock-item__thumb">
-                                        <img src="images/menu/yogurt.jpg"
-                                            alt="Comunicación asíncrona">
-                                    </div>
-
-                                    <div class="menublock-item__text">
-
-                                        <h5>Redis</h5>
-
-                                        <p>
-                                            Mecanismo de comunicación
-                                            asíncrona entre el servicio
-                                            de negocio y el servicio de IA.
-                                        </p>
-
-                                    </div>
-
-                                    <div class="menublock-item__price-wrap">
-                                        <div class="menublock-item__price">
-                                            <span></span>04
-                                        </div>
-                                    </div>
-
-                                </div>
-
-                            </div>
-
-
-                            <div class="s-menublock__slide swiper-slide">
-
-                                <div class="menublock-item">
-
-                                    <div class="menublock-item__thumb">
-                                        <img src="images/dieta.jpg"
-                                            alt="Inteligencia artificial">
-                                    </div>
-
-                                    <div class="menublock-item__text">
-
-                                        <h5>Inteligencia artificial</h5>
-
-                                        <p>
-                                            Modelos de Machine Learning
-                                            para reconocimiento y modelos
-                                            LLM para procesamiento de lenguaje
-                                            y recomendaciones.
-                                        </p>
-
-                                    </div>
-
-                                    <div class="menublock-item__price-wrap">
-                                        <div class="menublock-item__price">
-                                            <span></span>05
                                         </div>
                                     </div>
 
@@ -838,7 +978,7 @@
         </section>
 
 
-        <!-- CIERRE DE PRESENTACIÓN -->
+        
 
         <section id="testimonials" class="s-testimonials">
 
@@ -852,7 +992,7 @@
 
                     <div class="swiper-container s-testimonials__slider">
 
-                        <div class="swiper-wrapper">
+                        <div class="swiper-wrapper index-features__wrapper">
 
                             <div class="s-testimonials__slide swiper-slide">
 
@@ -898,7 +1038,7 @@
         </section>
 
 
-        <!-- FOOTER -->
+        
 
         <footer id="footer" class="s-footer">
 
@@ -960,7 +1100,8 @@
 
                             <p>
                                 Kora<br>
-                                Plataforma de gestión nutricional
+                                Plataforma de gestión nutricional<br>
+                                Arquitectura de microservicios
                             </p>
 
                         </div>
@@ -972,6 +1113,8 @@
                             <p>
                                 Proyecto académico de desarrollo
                                 de software e inteligencia artificial.
+                                Equipo: Alondra López, Daniel Gomez y
+                                Maritza Santibáñez.
                             </p>
 
                         </div>

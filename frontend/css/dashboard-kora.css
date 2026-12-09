@@ -625,3 +625,21 @@ body.page-dashboard .s-footer--main .s-header__logo--main img {
     display: inline; 
     color: #B3402A; 
 }
+
+
+
+#current-nutritional-goal .dash-kpi__value {
+    font-size: 1.8rem !important;
+    line-height: 1.3;
+    font-weight: 600;
+}
+
+#current-nutritional-goal .dash-kpi__label {
+    font-size: 1.15rem;
+}
+
+@media (max-width: 768px) {
+    #current-nutritional-goal .dash-kpi__value {
+        font-size: 1.6rem !important;
+    }
+}
