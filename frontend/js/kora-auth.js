@@ -1,8 +1,4 @@
 
-/**
- * kora-auth.js
- * Enlaza los formularios de login y registro con el API Gateway.
- */
 (function () {
   "use strict";
 
@@ -55,8 +51,6 @@
 
     return "No se pudo iniciar sesión. Inténtalo nuevamente.";
   }
-
-  // Registro
   var regForm = document.getElementById("registrationForm");
 
   if (regForm) {
@@ -98,7 +92,7 @@
       setLoading(button, true, "Creando cuenta...", "Crear cuenta");
 
       try {
-        var result = await KoraApi.registerUser({
+        await KoraApi.registerUser({
           email: email.trim(),
           password: password,
           first_name: firstName.trim(),
@@ -106,13 +100,27 @@
           date_of_birth: dateOfBirth
         });
 
-        var userData = (result && result.data) || result;
+        
+        
+        var loginResult = await KoraApi.loginUser(email.trim(), password);
+        var session = (loginResult && loginResult.data) || loginResult;
 
-        if (userData && userData.user) {
-          userData = userData.user;
+        if (!session || !session.access || !session.refresh) {
+          throw new Error(
+            "Cuenta creada, pero no se pudo iniciar sesión automáticamente. Inicia sesión manualmente."
+          );
         }
 
-        KoraApi.setSession(userData, null, null);
+        KoraApi.setSession(
+          {
+            user_id: session.user_id,
+            email: email.trim(),
+            first_name: firstName.trim(),
+            last_name: lastName.trim()
+          },
+          session.access,
+          session.refresh
+        );
 
         showMessage(msg, "Cuenta creada correctamente. Redirigiendo...", "success");
 
@@ -126,8 +134,6 @@
       }
     });
   }
-
-  // Inicio de sesión
   var loginForm = document.getElementById("loginForm");
 
   if (loginForm && !document.getElementById("firstNameInput")) {
@@ -168,7 +174,8 @@
 
         KoraApi.setSession(
           {
-            user_id: session.user_id
+            user_id: session.user_id,
+            email: email.trim()
           },
           session.access,
           session.refresh
@@ -186,8 +193,6 @@
       }
     });
   }
-
-  // Cerrar sesión desde los enlaces
   document.querySelectorAll('a[href$="login.html"]').forEach(function (a) {
     if (/cerrar sesión/i.test(a.textContent || "")) {
       a.addEventListener("click", function () {

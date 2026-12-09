@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from uuid import UUID
 
 class FlexibleDocumentSerializer(serializers.Serializer):
     """
@@ -32,6 +33,111 @@ class FlexibleDocumentSerializer(serializers.Serializer):
         document_type = attrs['document_type']
         document = attrs['document']
 
+        # Validate the processing status before checking required result fields.
+        if document_type in ('ai_recommendations', 'ml_results'):
+            if 'status' in document:
+                allowed_statuses = {
+                    'pending',
+                    'processing',
+                    'completed',
+                    'failed'
+                }
+
+                if (
+                    not isinstance(document['status'], str)
+                    or document['status'] not in allowed_statuses
+                ):
+                    raise serializers.ValidationError({
+                        'document': {
+                            'status': ['Invalid processing status.']
+                        }
+                    })
+
+        # Prevent clients from assigning MongoDB-managed identifiers.
+        # MongoDB generates _id automatically when inserting a new document.
+        if '_id' in document:
+            raise serializers.ValidationError(
+                {
+                    'document': {
+                        '_id': ['The _id field cannot be provided.']
+                    }
+                }
+            )
+
+        # Restrict fields accepted in new AI processing requests.
+        if (
+            document_type in ('ai_recommendations', 'ml_results')
+            and document.get('status') == 'pending'
+        ):
+            allowed_fields = {
+                'request_id',
+                'user_id',
+                'processing_type',
+                'model',
+                'status',
+                'input_context',
+                'metadata'
+            }
+
+            unexpected_fields = set(document) - allowed_fields
+
+            if unexpected_fields:
+                raise serializers.ValidationError({
+                    'document': {
+                        field: ['This field is not allowed in a pending request.']
+                        for field in sorted(unexpected_fields)
+                    }
+                })
+
+        # Validate the internal contract of new AI processing requests.
+        if (
+            document_type in ('ai_recommendations', 'ml_results')
+            and document.get('status') == 'pending'
+        ):
+            expected_values = {
+                'ai_recommendations': {
+                    'processing_type': 'llm_recommendation',
+                    'source': 'text'
+                },
+                'ml_results': {
+                    'processing_type': 'food_identification',
+                    'source': 'image'
+                }
+            }
+
+            expected = expected_values[document_type]
+            errors = {}
+
+            if document.get('processing_type') != expected['processing_type']:
+                errors['processing_type'] = [
+                    'Invalid processing type for this document.'
+                ]
+
+            input_context = document.get('input_context')
+
+            if (
+                not isinstance(input_context, dict)
+                or input_context.get('source') != expected['source']
+            ):
+                errors['input_context'] = [
+                    'Invalid input source for this document.'
+                ]
+
+            metadata = document.get('metadata')
+
+            if (
+                not isinstance(metadata, dict)
+                or metadata.get('service') != 'svc-ai'
+            ):
+                errors['metadata'] = [
+                    'Invalid service metadata.'
+                ]
+
+            if errors:
+                raise serializers.ValidationError({
+                    'document': errors
+                })
+
         required_fields = {
             'ai_recommendations': [
                 'user_id',
@@ -52,6 +158,61 @@ class FlexibleDocumentSerializer(serializers.Serializer):
                 'data',
             ],
         }
+
+        # Allow processing documents to exist before a result is generated.
+        processing_status = document.get('status')
+        if (
+            document_type in ['ai_recommendations', 'ml_results']
+            and processing_status in ['pending', 'processing', 'failed']
+        ):
+            required_fields[document_type] = [
+                field
+                for field in required_fields[document_type]
+                if field not in ['recommendation', 'result']
+            ]
+
+        
+        # Require request identifiers for lifecycle-managed AI documents.
+        if document_type in ('ai_recommendations', 'ml_results'):
+            processing_status = document.get('status')
+
+            if processing_status in ('pending', 'processing', 'failed'):
+                if 'request_id' not in document:
+                    raise serializers.ValidationError({
+                        'document': {
+                            'request_id': [
+                                'This field is required for processing requests.'
+                            ]
+                        }
+                    })
+
+        # Validate request identifiers for new AI processing documents.
+        if document_type in ('ai_recommendations', 'ml_results'):
+            request_id = document.get('request_id')
+
+            # Validate explicitly provided identifiers, including null values.
+            if 'request_id' in document:
+                if not isinstance(request_id, str) or not request_id.strip():
+                    raise serializers.ValidationError({
+                        'document': {
+                            'request_id': ['Must be a non-empty UUID string.']
+                        }
+                    })
+
+                # Validate UUID format for lifecycle-managed requests.
+                if document.get('status') in (
+                    'pending',
+                    'processing',
+                    'failed'
+                ):
+                    try:
+                        UUID(request_id)
+                    except ValueError:
+                        raise serializers.ValidationError({
+                            'document': {
+                                'request_id': ['Must be a valid UUID.']
+                            }
+                        })
 
         # Validate required fields for the selected document type.
         missing_fields = [
@@ -108,14 +269,32 @@ class FlexibleDocumentSerializer(serializers.Serializer):
             if not isinstance(document['input_context'], dict):
                 errors['input_context'] = ['Must be an object.']
 
+            # Validate common AI processing attributes when provided.
+            # Keep them optional to support existing flexible documents.
+            optional_string_fields = [
+                'request_id',
+                'processing_type',
+                'status'
+            ]
+
+            for field in optional_string_fields:
+                if field in document and not isinstance(document[field], str):
+                    errors[field] = ['Must be a string.']
+
         if document_type == 'ai_recommendations':
-            if not isinstance(document['recommendation'], (str, dict)):
+            if (
+                'recommendation' in document
+                and not isinstance(document['recommendation'], (str, dict))
+            ):
                 errors['recommendation'] = [
                     'Must be a string or an object.'
                 ]
 
         if document_type == 'ml_results':
-            if not isinstance(document['result'], dict):
+            if (
+                'result' in document
+                and not isinstance(document['result'], dict)
+            ):
                 errors['result'] = ['Must be an object.']
 
         if document_type == 'logs':

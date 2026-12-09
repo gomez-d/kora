@@ -12,123 +12,141 @@
     <link rel="stylesheet" href="../css/styles.css">
     <link rel="stylesheet" href="../css/main-screen.css">
     <link rel="stylesheet" href="../css/header-kora.css">
+    <link rel="stylesheet" href="../css/food-catalog-pro.css">
     <link rel="icon" type="image/png" sizes="32x32" href="../images/k.svg">
 <style>
     html {
         visibility: hidden;
     }
-</style> 
+</style>
 </head>
-<body >
+<body>
     <div id="kora-alerts" aria-live="polite"></div>
         <header class="kora-header">
             <div class="kora-header__inner">
 
-                
-                <div class="kora-header__logo">
-                    <a href="#">
-                        <img src="../images/logo.svg" alt="Logo Kora">
-                        
-                    </a>
-                </div>
 
-                
+
+
+
                 <nav class="kora-header__nav kora-header__nav--left">
                     <a href="main_panel.html">INICIO</a>
                     <a href="food_catalog.html">CATALOGO</a>
                     <a href="food_intake.html">CONSUMO</a>
                 </nav>
 
-                
+
                 <div class="kora-header__brand">
                     <a href="#">
                         <span class="kora-header__brand-text">KORA</span>
                     </a>
                 </div>
 
-                
+
                 <nav class="kora-header__nav kora-header__nav--right">
                     <a href="food_intake_history.html">HISTORIAL</a>
                     <a href="account_settings.html">AJUSTES</a>
                 </nav>
 
-                
-                <div class="kora-header__profile">
-                    <img src="../images/avatars/user-01.jpg" alt="Perfil">
-                    
-                </div>
+
+
 
             </div>
         </header>
 
-        <article class="s-content s-content--main">
-            <section class="s-alimento">
-                <div class="s-alimento__container">
-                    <h1 class="s-alimento__title">Catálogo de alimentos</h1>
-                    <p class="s-alimento__hint">
-                        Consulta los alimentos y los nutrientes registrados en Kora.
-                    </p>
+        
+        <main class="kora-catalog" id="kora-catalog">
 
-                    <div class="s-catalog__toolbar">
-                        <div class="s-catalog__search">
-                            <input type="search" id="catalog-search" class="s-alimento__input"
-                                   placeholder="Buscar por nombre…" autocomplete="off">
-                            <button type="button" id="btn-search"
-                                    class="s-alimento__btn s-alimento__btn--primary">Buscar</button>
-                        </div>
-                        <div class="s-catalog__filters">
-                            <select id="catalog-sort" class="s-alimento__input s-alimento__select"
-                                    aria-label="Ordenar alimentos">
-                                <option value="name">Ordenar por nombre</option>
-                                <option value="calories">Ordenar por calorías</option>
-                                <option value="protein">Ordenar por proteína</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <div id="catalog-status" class="s-alimento__hint" role="status" aria-live="polite"></div>
-                    <div id="catalog-grid" class="s-catalog__grid" aria-live="polite"></div>
-
-                    <div id="catalog-empty" class="s-catalog__empty" style="display:none;">
-                        <p id="catalog-empty-message">No hay alimentos para mostrar.</p>
-                    </div>
-
-                    <div id="catalog-loading" class="s-catalog__empty" style="display:none;">
-                        <p>Cargando alimentos…</p>
-                    </div>
+            
+            <div class="kora-catalog__toolbar">
+                <div class="kora-catalog__toolbar-left">
+                    <h1 class="kora-catalog__title">Catálogo de alimentos</h1>
                 </div>
-            </section>
-        </article>
 
-        <div id="food-detail-modal" class="kora-modal" aria-hidden="true"
-             role="dialog" aria-modal="true" aria-labelledby="food-detail-title">
-            <div class="kora-modal__backdrop" data-close-modal></div>
-            <div class="kora-modal__panel">
-                <button type="button" class="kora-modal__close" data-close-modal aria-label="Cerrar">×</button>
-                <div class="kora-modal__body">
-                    <div class="kora-modal__image-wrap" id="food-detail-image-wrap" style="display:none;">
-                        <img id="food-detail-image" src="" alt="">
+                <div class="kora-catalog__toolbar-center">
+                    <div class="kora-catalog__search-wrap">
+                        <svg class="kora-catalog__search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/>
+                            <path d="M20 20l-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                        </svg>
+                        <input type="search" id="catalog-search" class="kora-catalog__search"
+                               placeholder="" autocomplete="off" aria-label="    Buscar alimentos">
                     </div>
+                    <select id="catalog-category" class="kora-catalog__select" aria-label="Filtrar por categoría">
+                        <option value="">Categorías</option>
+                    </select>
+                    <select id="catalog-sort" class="kora-catalog__select" aria-label="Ordenar alimentos">
+                        <option value="name">Nombre</option>
+                        <option value="calories">Calorías</option>
+                        <option value="protein">Proteína</option>
+                    </select>
+                </div>
 
-                    <h2 id="food-detail-title" class="kora-modal__title">—</h2>
-                    <p class="kora-modal__portion" id="food-detail-portion">Porción de referencia: —</p>
-                    <p id="food-detail-description"></p>
-                    <p id="food-detail-category"></p>
-                    <div id="food-detail-nutrients" class="kora-modal__nutrients"></div>
-
-                    <p class="s-alimento__hint">
-                        Se muestran únicamente los nutrientes que devuelve el catálogo.
-                    </p>
-
-                    <div class="kora-modal__actions">
-                        <a id="food-detail-register-btn" href="food_intake.html"
-                           class="s-alimento__btn s-alimento__btn--registrar">Registrar consumo</a>
-                        <button type="button" class="s-alimento__btn s-alimento__btn--secondary"
-                                data-close-modal>Cerrar</button>
+                <div class="kora-catalog__toolbar-right">
+                    <div class="kora-catalog__view-toggle" role="group" aria-label="Cambiar vista">
+                        <button type="button" id="view-plates" class="kora-catalog__view-btn is-active" data-view="plates" title="Vista de platos">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/>
+                                <circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.5"/>
+                            </svg>
+                            <span>Platos</span>
+                        </button>
+                        <button type="button" id="view-list" class="kora-catalog__view-btn" data-view="list" title="Vista de lista">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                <path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                            </svg>
+                            <span>Lista</span>
+                        </button>
                     </div>
                 </div>
             </div>
-        </div>
+
+    
+            
+            <div class="kora-catalog__stage">
+
+                    <div class="kora-catalog__detail-content" id="detail-content" hidden>
+                        <div class="kora-catalog__detail-plate-wrap">
+                            <div class="kora-catalog__detail-plate" id="detail-plate" aria-hidden="true"></div>
+                            <img id="detail-image" class="kora-catalog__detail-image" src="" alt="" hidden>
+                        </div>
+
+                        <div class="kora-catalog__detail-info">
+                            <p class="kora-catalog__detail-category" id="detail-category"></p>
+                            <h2 class="kora-catalog__detail-name" id="detail-name">—</h2>
+                            <p class="kora-catalog__detail-portion" id="detail-portion">Porción de referencia: —</p>
+                            <p class="kora-catalog__detail-desc" id="detail-description"></p>
+
+                            <div class="kora-catalog__macros" id="detail-macros"></div>
+                            <div class="kora-catalog__nutrients" id="detail-nutrients"></div>
+
+                            <div class="kora-catalog__detail-actions">
+                                <a id="detail-register-btn" href="food_intake.html"
+                                class="kora-catalog__btn kora-catalog__btn--primary">Registrar consumo</a>
+                                <button type="button" id="detail-close-btn"
+                                        class="kora-catalog__btn kora-catalog__btn--ghost">Cerrar</button>
+                            </div>
+                        </div>
+                    </div>
+
+                
+                <section class="kora-catalog__gallery" id="catalog-gallery">
+                    <div id="plates-view" class="kora-catalog__plates" aria-label="Galería de platos"></div>
+
+                    <div id="list-view" class="kora-catalog__list" hidden aria-label="Lista de alimentos">
+                        <div class="kora-catalog__list-head">
+                            <span>Alimento</span>
+                            <span>Calorías</span>
+                            <span>Proteína</span>
+                            <span>Carbos</span>
+                            <span>Grasas</span>
+                        </div>
+                        <div id="list-body" class="kora-catalog__list-body"></div>
+                    </div>
+
+                </section>
+            </div>
+        </main>
 
         <footer class="s-footer s-footer--main">
             <div class="row s-footer__bottom">
@@ -137,10 +155,10 @@
                 </div>
             </div>
             <div class="kora-ai-button">
-                <button type="button" id="kora-ai-toggle" title="Habla con Kora AI">
+                <button type="button" id="kora-chat-toggle" title="Habla con Kora AI">
                     <img src="../images/cora.svg" alt="Kora">
                 </button>
-                <span class="kora-ai-label">Habla con Kora AI</span>
+
             </div>
         </footer>
     </div>
@@ -148,14 +166,13 @@
     <script src="../js/plugins.js"></script>
     <script src="../js/main.js"></script>
     <script src="../js/kora-config.js"></script>
-<script src="../js/kora-api.js"></script>
-<script src="../js/kora-session.js"></script>
+    <script src="../js/kora-api.js"></script>
+    <script src="../js/kora-session.js"></script>
+    <script src="../js/kora-chat-ui.js"></script>
     <script src="../js/kora-llm.js"></script>
-    <script src="../js/kora-alerts.js"></script>
-
-<script>
-    KoraSession.requireAuth();
-</script>
+    <script src="../js/food_catalog.js"></script>
+    <script>
+        if (window.KoraSession) { KoraSession.requireAuth(); }
+    </script>
 </body>
 </html>
-

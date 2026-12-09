@@ -1,4 +1,4 @@
-﻿# Kora V2.0.0 â€” Docker Compose
+﻿# Kora V3.0.0 â€” Docker Compose
 
 services:
   # ---------------------------------------------------------------------------
@@ -39,6 +39,20 @@ services:
       retries: 12
       start_period: 10s
 
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
   # ---------------------------------------------------------------------------
   # Microservices
   # ---------------------------------------------------------------------------
@@ -64,12 +78,12 @@ services:
       - "${IDENTITY_PORT:-8001}:8000"
     secrets:
       - identity_password
+      - activity_identity_token
     depends_on:
       postgres:
         condition: service_healthy
     restart: unless-stopped
     
-
   svc-business:
     build: ./svc-business
     env_file:
@@ -79,9 +93,14 @@ services:
       - "${BUSINESS_PORT:-8002}:8000"
     secrets:
       - business_password
+      - activity_business_token
     depends_on:
       postgres:
         condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ai_images:/tmp/kora-images
     restart: unless-stopped
 
   svc-unstructured-data:
@@ -91,6 +110,11 @@ services:
       - ./svc-unstructured-data/.env.docker
     ports:
       - "${UNSTRUCTURED_DATA_PORT:-8003}:8000"
+    secrets:
+      - activity_identity_token
+      - activity_business_token
+      - activity_ai_token
+      - activity_query_token
     depends_on:
       mongo:
         condition: service_healthy
@@ -103,6 +127,28 @@ services:
       - ./svc-ai/.env.docker
     ports:
       - "${AI_PORT:-8004}:8000"
+    secrets:
+      - activity_ai_token
+    depends_on:
+      redis:
+        condition: service_healthy
+    volumes:
+      - ai_images:/tmp/kora-images
+    restart: unless-stopped
+
+  svc-ai-worker:
+    build: ./svc-ai
+    command: ["python", "worker.py"]
+    env_file:
+      - ./svc-ai/.env
+      - ./svc-ai/.env.docker
+    secrets:
+      - activity_ai_token
+    depends_on:
+      redis:
+        condition: service_healthy
+    volumes:
+      - ai_images:/tmp/kora-images
     restart: unless-stopped
 
   # ---------------------------------------------------------------------------
@@ -126,6 +172,14 @@ secrets:
     file: C:/kora-secrets/identity_password.txt
   business_password:
     file: C:/kora-secrets/business_password.txt
+  activity_identity_token:
+    file: C:/kora-secrets/activity_identity_token.txt
+  activity_business_token:
+    file: C:/kora-secrets/activity_business_token.txt
+  activity_ai_token:
+    file: C:/kora-secrets/activity_ai_token.txt 
+  activity_query_token:
+    file: C:/kora-secrets/activity_query_token.txt
 
 # ---------------------------------------------------------------------------
 # Volumes
@@ -133,3 +187,5 @@ secrets:
 volumes:
   postgres_data:
   mongo_data:
+  redis_data:
+  ai_images:

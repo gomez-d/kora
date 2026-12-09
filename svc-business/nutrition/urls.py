@@ -1,4 +1,5 @@
 from django.urls import path
+
 from .views import (
     HealthCheckView,
     NutritionalProfileView,
@@ -8,6 +9,16 @@ from .views import (
     ConsumptionRecordView,
     NutritionalProfileDetailView,
     ConsumptionRecordDetailView,
+    NutritionalProgressView,
+    NutritionalRequirementsView,
+    NutritionalGoalProposalView,
+    NutritionalGoalCreateView,
+)
+from .recognition import (
+    FoodRecognitionView,
+    AIRequestStatusView,
+    FoodRecognitionConfirmView,
+    LLMRecommendationAsyncView,
 )
 
 urlpatterns = [
@@ -50,5 +61,45 @@ urlpatterns = [
         "consumptions/<uuid:consumption_id>/",
         ConsumptionRecordDetailView.as_view(),
         name="consumption-detail"
+    ),
+    path(
+        "food-recognition/",
+        FoodRecognitionView.as_view(),
+        name="food-recognition"
+    ),
+    path(
+        "nutritional-progress/",
+        NutritionalProgressView.as_view(),
+        name="nutritional-progress"
+    ),
+    path(
+        "nutritional-requirements/",
+        NutritionalRequirementsView.as_view(),
+        name="nutritional-requirements"
+    ),
+    path(
+        "nutritional-goals/proposal/",
+        NutritionalGoalProposalView.as_view(),
+        name="nutritional-goal-proposal"
+    ),
+    path(
+        "nutritional-goals/",
+        NutritionalGoalCreateView.as_view(),
+        name="nutritional-goal-create"
+    ),
+    path(
+        "ai-requests/<str:request_id>/status/",
+        AIRequestStatusView.as_view(),
+        name="ai-request-status"
+    ),
+    path(
+        "food-recognition/<str:request_id>/confirm/",
+        FoodRecognitionConfirmView.as_view(),
+        name="food-recognition-confirm"
+    ),
+    path(
+        "ai/recommendations/",
+        LLMRecommendationAsyncView.as_view(),
+        name="llm-recommendation-async"
     ),
 ]

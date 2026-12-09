@@ -14,6 +14,7 @@ from documents.serializers import (
     FlexibleDocumentUpdateSerializer,
     IdentityEventSerializer
 )
+from pymongo import ReturnDocument
 from pymongo.errors import PyMongoError
 from bson import ObjectId
 from bson.errors import InvalidId
@@ -24,6 +25,21 @@ COLLECTIONS = {
     'ml_results': ml_results_collection,
     'logs': logs_collection
 }
+
+def is_authenticated_internal_service(request):
+    """
+    Validate the shared token used for internal service requests.
+    """
+
+    expected_token = settings.UNSTRUCTURED_DATA_SERVICE_TOKEN
+
+    if not expected_token:
+        return False
+
+    auth_header = request.headers.get('Authorization', '')
+    expected_header = f'Bearer {expected_token}'
+
+    return secrets.compare_digest(auth_header, expected_header)
 
 def serialize_document(document):
     """
@@ -46,6 +62,23 @@ class DocumentCreateView(APIView):
 
     def post(self, request):
 
+        # Authenticate internal services before validating AI result content.
+        requested_document_type = (
+            request.data.get('document_type')
+            if isinstance(request.data, dict)
+            else None
+        )
+
+        if requested_document_type in ('ai_recommendations', 'ml_results'):
+            if not is_authenticated_internal_service(request):
+                return Response(
+                    {
+                        'success': False,
+                        'message': 'Internal service authentication is required.'
+                    },
+                    status=status.HTTP_401_UNAUTHORIZED
+                )
+
         # Validate the basic request structure.
         serializer = FlexibleDocumentSerializer(data=request.data)
 
@@ -61,6 +94,66 @@ class DocumentCreateView(APIView):
 
         document_type = serializer.validated_data['document_type']
         document = serializer.validated_data['document']
+
+        # Require all new AI documents to follow the processing lifecycle.
+        if document_type in ('ai_recommendations', 'ml_results'):
+            if 'request_id' not in document:
+                return Response(
+                    {
+                        "success": False,
+                        "message": 'A request identifier is required.'
+                    },
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            if document.get('status') != 'pending':
+                return Response(
+                    {
+                        'success': False,
+                        'message': (
+                            'New AI processing requests must start '
+                            'with pending status.'
+                        )
+                    },
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+        # Verify that the document belongs to the forwarded user.
+        if document_type in ('ai_recommendations', 'ml_results'):
+            header_user_id = request.headers.get('X-User-ID')
+
+            if not header_user_id:
+                return Response(
+                    {
+                        'success': False,
+                        'message': 'Authenticated user identifier is required.'
+                    },
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            uuid_field = serializers.UUIDField()
+
+            try:
+                authenticated_user_id = uuid_field.run_validation(
+                    header_user_id
+                )
+            except serializers.ValidationError:
+                return Response(
+                    {
+                        'success': False,
+                        'message': 'Invalid authenticated user identifier.'
+                    },
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            if document['user_id'] != authenticated_user_id:
+                return Response(
+                    {
+                        'success': False,
+                        'message': 'Document ownership does not match the authenticated user.'
+                    },
+                    status=status.HTTP_403_FORBIDDEN
+                )
 
         # Add the default date field depending on the document type.
         if document_type in ['ai_recommendations', 'ml_results']:
@@ -108,6 +201,17 @@ class DocumentListView(APIView):
     """
 
     def get(self, request, document_type):
+        # Prevent unrestricted listing of user-associated AI results.
+        if document_type in ('ai_recommendations', 'ml_results'):
+            return Response(
+                {
+                    'success': False,
+                    'message': 'Direct access to AI results is not allowed.'
+                },
+                status=status.HTTP_403_FORBIDDEN
+            )
+
+
         # Validate that the requested document type is supported.
         if document_type not in COLLECTIONS:
             return Response(
@@ -148,6 +252,16 @@ class DocumentDetailView(APIView):
     API endpoint used to retrieve a specific MongoDB document by its ID.
     """
     def get(self, request, document_type, document_id):
+        # Prevent direct retrieval of user-associated AI results.
+        if document_type in ('ai_recommendations', 'ml_results'):
+            return Response(
+                {
+                    'success': False,
+                    'message': 'Direct access to AI results is not allowed.'
+                },
+                status=status.HTTP_403_FORBIDDEN
+            )
+
         # Validate that the requested document type is supported.
         if document_type not in COLLECTIONS:
             return Response(
@@ -205,6 +319,17 @@ class DocumentDetailView(APIView):
         """
         Partially update an existing MongoDB document.
         """
+
+        # Prevent unauthorized deletion of stored AI results.
+        if document_type in ('ai_recommendations', 'ml_results'):
+            return Response(
+                {
+                    'success': False,
+                    'message': 'Direct modification of AI results is not allowed.'
+                },
+                status=status.HTTP_403_FORBIDDEN
+            )
+
         # Validate that the requested document type is supported.
         if document_type not in COLLECTIONS:
             return Response(
@@ -318,6 +443,16 @@ class DocumentDetailView(APIView):
         """
         Delete an existing MongoDB document by its ID.
         """
+
+        # Prevent unauthorized deletion of stored AI results.
+        if document_type in ('ai_recommendations', 'ml_results'):
+            return Response(
+                {
+                    'success': False,
+                    'message': 'Direct deletion of AI results is not allowed.'
+                },
+                status=status.HTTP_403_FORBIDDEN
+            )
 
         # Validate that the requested document type is supported.
         if document_type not in COLLECTIONS:
@@ -444,4 +579,307 @@ class IdentityEventView(APIView):
                 },
             },
             status=status.HTTP_201_CREATED,
+        )
+
+
+class AIResultQueryView(APIView):
+    """
+    Retrieve AI results associated with an authenticated user
+    and a specific processing request.
+    """
+
+    def get(self, request, request_id):
+        # Authenticate the calling microservice.
+        if not is_authenticated_internal_service(request):
+            return Response(
+                {
+                    'success': False,
+                    'message': 'Unauthorized service request.'
+                },
+                status=status.HTTP_401_UNAUTHORIZED
+            )
+
+        # Read the user identifier forwarded by the trusted service.
+        user_id = request.headers.get('X-User-ID')
+
+        if not user_id:
+            return Response(
+                {
+                    'success': False,
+                    'message': 'Authenticated user identifier is required.'
+                },
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        # Validate and normalize the user identifier.
+        uuid_field = serializers.UUIDField()
+
+        try:
+            validated_user_id = uuid_field.run_validation(user_id)
+        except serializers.ValidationError:
+            return Response(
+                {
+                    'success': False,
+                    'message': 'Invalid authenticated user identifier.'
+                },
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        # Restrict the database query to the request and its owner.
+        query_filter = {
+            'request_id': request_id,
+            'user_id': validated_user_id
+        }
+
+        try:
+            recommendations = [
+                serialize_document(document)
+                for document in ai_recommendations_collection.find(query_filter)
+            ]
+
+            ml_results = [
+                serialize_document(document)
+                for document in ml_results_collection.find(query_filter)
+            ]
+
+        except PyMongoError:
+            return Response(
+                {
+                    'success': False,
+                    'message': 'Database query error.'
+                },
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+        # Do not reveal whether a request belongs to another user.
+        if not recommendations and not ml_results:
+            return Response(
+                {
+                    'success': False,
+                    'message': 'AI results not found.'
+                },
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        return Response(
+            {
+                'success': True,
+                'message': 'AI results retrieved successfully.',
+                'data': {
+                    'request_id': request_id,
+                    'ai_recommendations': recommendations,
+                    'ml_results': ml_results
+                }
+            },
+            status=status.HTTP_200_OK
+        )
+
+
+class AIResultStatusUpdateView(APIView):
+    """
+    Update the processing status of an authenticated AI request.
+    """
+
+    ALLOWED_TRANSITIONS = {
+        "pending": {"processing"},
+        "processing": {"completed", "failed"},
+        "completed": set(),
+        "failed": set(),
+    }
+
+    def patch(self, request, request_id):
+        """
+        Update an AI result status while preserving request ownership.
+        """
+
+        # Require internal service authentication.
+        if not is_authenticated_internal_service(request):
+            return Response(
+                {
+                    "success": False,
+                    "message": "Internal service authentication is required."
+                },
+                status=status.HTTP_401_UNAUTHORIZED
+            )
+
+        # Validate the authenticated user identifier.
+        uuid_field = serializers.UUIDField()
+
+        try:
+            user_id = uuid_field.run_validation(
+                request.headers.get("X-User-ID")
+            )
+        except serializers.ValidationError:
+            return Response(
+                {
+                    "success": False,
+                    "message": "Invalid user identifier."
+                },
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        # Validate the status update payload.
+        if not isinstance(request.data, dict):
+            return Response(
+                {
+                    "success": False,
+                    "message": "Invalid request body."
+                },
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        document_type = request.data.get("document_type")
+        new_status = request.data.get("status")
+
+        if document_type not in ("ai_recommendations", "ml_results"):
+            return Response(
+                {
+                    "success": False,
+                    "message": "Invalid AI document type."
+                },
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        if (
+            not isinstance(new_status, str)
+            or new_status not in self.ALLOWED_TRANSITIONS
+        ):
+            return Response(
+                {
+                    "success": False,
+                    "message": "Invalid processing status."
+                },
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        # Determine which previous states allow this transition.
+        previous_states = [
+            current_status
+            for current_status, allowed in self.ALLOWED_TRANSITIONS.items()
+            if new_status in allowed
+        ]
+
+        # Require a generated result when completing a request.
+        result_field = (
+            "recommendation"
+            if document_type == "ai_recommendations"
+            else "result"
+        )
+
+        # Restrict update attributes according to the processing state.
+        allowed_fields = {"document_type", "status"}
+
+        if new_status == "completed":
+            allowed_fields.add(result_field)
+
+        # Reject attributes outside the status update contract.
+        unexpected_fields = set(request.data) - allowed_fields
+
+        if unexpected_fields:
+            return Response(
+                {
+                    "success": False,
+                    "message": "Vadalidation error.",
+                    "errors": {
+                        field: ["This field is not allowed."]
+                        for field in sorted(unexpected_fields)
+                    }
+                },
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        update_fields = {
+            "status": new_status,
+            "updated_at": datetime.now(timezone.utc)
+        }
+
+        if new_status == "completed":
+            generated_result = request.data.get(result_field)
+
+            if document_type == "ai_recommendations":
+                valid_result = isinstance(
+                    generated_result,
+                    (str, dict)
+                )
+            else:
+                valid_result = isinstance(
+                    generated_result,
+                    dict
+                )
+
+            if not valid_result:
+                return Response(
+                    {
+                        "success": False,
+                        "message": (
+                            f"A valid {result_field} is required "
+                            "to complete proccesing."
+                        )
+                    },
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            update_fields[result_field] = generated_result
+
+        collection = COLLECTIONS[document_type]
+
+        # Preserve both request identity and document ownership.
+        query_filter = {
+            "request_id": request_id,
+            "user_id": user_id
+        }
+
+        try:
+            # Atomically update only documents in an allowed previous state.
+            updated_document = collection.find_one_and_update(
+                {
+                    **query_filter,
+                    "status": {"$in": previous_states}
+                },
+                {
+                    "$set": update_fields
+                },
+                return_document=ReturnDocument.AFTER
+            )
+
+            if updated_document is None:
+                existing_document = collection.find_one(query_filter)
+
+                if existing_document is None:
+                    return Response(
+                        {
+                            "success": False,
+                            "message": "AI result not found."
+                        },
+                        status=status.HTTP_404_NOT_FOUND
+                    )
+
+                return Response(
+                    {
+                        "success": False,
+                        "message": "Invalid processing status transition."
+                    },
+                    status=status.HTTP_409_CONFLICT
+                )
+
+        except PyMongoError:
+            return Response(
+                {
+                    "success": False,
+                    "message": "Database persistence error."
+                },
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+        return Response(
+            {
+                "success": True,
+                "message": "Processing status updated successfully.",
+                "data": {
+                    "request_id": request_id,
+                    "document_type": document_type,
+                    "status": updated_document["status"]
+                }
+            },
+            status=status.HTTP_200_OK
         )

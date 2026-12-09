@@ -7,12 +7,19 @@ from datetime import date
 
 from .models import (
     NutritionalProfile,
+    MedicalCondition,
+    DietaryPreference,
+    RestrictionType,
+    Restriction,
+    Goal,
+    NutritionalGoal,
     Food,
     FoodCategory,
     FoodNutrient,
     ConsumptionRecord,
     ConsumptionItem
 )
+
 
 class StrictFieldsMixin:
     """
@@ -32,50 +39,138 @@ class StrictFieldsMixin:
                 })
         return super().to_internal_value(data)
 
+
+class MedicalConditionSerializer(StrictFieldsMixin, serializers.ModelSerializer):
+    id = serializers.UUIDField(required=False)
+
+    class Meta:
+        model = MedicalCondition
+        fields = [
+            "id",
+            "name",
+            "description"
+        ]
+
+    def validate_name(self, value):
+        value = value.strip()
+
+        if not value:
+            raise serializers.ValidationError(
+                "The medical condition name cannot be empty."
+            )
+
+        return value
+
+    def validate_description(self, value):
+        value = value.strip()
+
+        if not value:
+            raise serializers.ValidationError(
+                "The medical condition description cannot be empty."
+            )
+
+        return value
+
+
+class DietaryPreferenceSerializer(StrictFieldsMixin, serializers.ModelSerializer):
+    id = serializers.UUIDField(required=False)
+
+    class Meta:
+        model = DietaryPreference
+        fields = [
+            "id",
+            "name",
+            "description"
+        ]
+
+    def validate_name(self, value):
+        value = value.strip()
+
+        if not value:
+            raise serializers.ValidationError(
+                "The dietary preference name cannot be empty."
+            )
+
+        return value
+
+    def validate_description(self, value):
+        value = value.strip()
+
+        if not value:
+            raise serializers.ValidationError(
+                "The dietary preference description cannot be empty."
+            )
+
+        return value
+
+
+class RestrictionSerializer(StrictFieldsMixin, serializers.ModelSerializer):
+    id = serializers.UUIDField(required=False)
+
+    type = serializers.ChoiceField(
+        choices=RestrictionType._meta.get_field("type").choices,
+        source="restriction.type"
+    )
+
+    class Meta:
+        model = Restriction
+        fields = [
+            "id",
+            "type",
+            "name",
+            "description"
+        ]
+
+    def validate_name(self, value):
+        value = value.strip()
+
+        if not value:
+            raise serializers.ValidationError(
+                "The restriction name cannot be empty."
+            )
+
+        return value
+
+    def validate_description(self, value):
+        value = value.strip()
+
+        if not value:
+            raise serializers.ValidationError(
+                "The restriction description cannot be empty."
+            )
+
+        return value
+
+
 class NutritionalProfileSerializer(StrictFieldsMixin, serializers.ModelSerializer):
+    medical_conditions = MedicalConditionSerializer(many=True, required=False)
+    dietary_preferences = DietaryPreferenceSerializer(
+        many=True, required=False)
+    restrictions = RestrictionSerializer(many=True, required=False)
+
     class Meta:
         model = NutritionalProfile
         fields = [
             "id",
             "user_id",
-            "date_of_birth",
             "sex",
             "weight",
             "height",
             "activity_level",
+            "medical_conditions",
+            "dietary_preferences",
+            "restrictions",
             "created_at",
             "updated_at"
         ]
         read_only_fields = [
             "id",
+            "user_id",
             "created_at",
             "updated_at"
         ]
 
-    def validate_date_of_birth(self, value):
-        today = date.today()
-
-        if value > today:
-            raise serializers.ValidationError(
-                "Date of birth cannot be in the future"
-            )
-
-        age = today.year - value.year
-        if (today.month, today.day) < (value.month, value.day):
-            age -= 1
-
-        if age < 1 or age > 120:
-            raise serializers.ValidationError(
-                "Age must be between 1 and 120 years."
-            )
-
-        return value
-
     def validate_weight(self, value):
-        """
-        Validate weight within the accepted range.
-        """
-
         if value < Decimal("1.00") or value > Decimal("500"):
             raise serializers.ValidationError(
                 "Weight must be between 1 and 500 kg."
@@ -83,15 +178,214 @@ class NutritionalProfileSerializer(StrictFieldsMixin, serializers.ModelSerialize
         return value
 
     def validate_height(self, value):
-        """
-        Validate height within the accepted range.
-        """
-
         if value < Decimal("0.30") or value > Decimal("2.50"):
             raise serializers.ValidationError(
                 "Height must be between 0.30 and 2.50 meters."
             )
         return value
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+
+        nested_fields = [
+            "medical_conditions",
+            "dietary_preferences",
+            "restrictions",
+        ]
+
+        if self.instance is None:
+            for field_name in nested_fields:
+                items = attrs.get(field_name, [])
+
+                if any("id" in item for item in items):
+                    raise serializers.ValidationError({
+                        field_name: (
+                            "IDs cannot be provided when creating "
+                            "a nutritional profile."
+                        )
+                    })
+        else:
+            self._validate_nested_ids(attrs)
+
+        return attrs
+
+    def _validate_nested_ids(self, attrs):
+        nested_relations = {
+            "medical_conditions": MedicalCondition,
+            "dietary_preferences": DietaryPreference,
+            "restrictions": Restriction,
+        }
+
+        errors = {}
+
+        for field_name, model in nested_relations.items():
+            if field_name not in attrs:
+                continue
+
+            submitted_ids = [
+                item["id"]
+                for item in attrs[field_name]
+                if "id" in item
+            ]
+
+            if len(submitted_ids) != len(set(submitted_ids)):
+                errors[field_name] = (
+                    "Duplicate IDs are not allowed."
+                )
+                continue
+
+            existing_ids = set(
+                model.objects.filter(
+                    profile=self.instance,
+                    id__in=submitted_ids
+                ).values_list("id", flat=True)
+            )
+
+            invalid_ids = set(submitted_ids) - existing_ids
+
+            if invalid_ids:
+                errors[field_name] = (
+                    "One or more IDs do not belong to this profile."
+                )
+
+        if errors:
+            raise serializers.ValidationError(errors)
+
+    def _synchronize_relation(self, profile, field_name, model, items):
+        existing_records = {
+            str(record.id): record
+            for record in model.objects.filter(profile=profile)
+        }
+
+        retained_ids = set()
+
+        for item in items:
+            item_data = dict(item)
+            record_id = item_data.pop("id", None)
+
+            if model is Restriction:
+                restriction_data = item_data.pop("restriction", {})
+                type_code = restriction_data.get("type")
+
+                try:
+                    restriction_type = RestrictionType.objects.get(
+                        type=type_code
+                    )
+                except RestrictionType.DoesNotExist:
+                    raise serializers.ValidationError({
+                        field_name: [{
+                            "type": "The specified restriction type does not exist."
+                        }]
+                    })
+
+                item_data["restriction"] = restriction_type
+
+            if record_id is not None:
+                record = existing_records[str(record_id)]
+
+                for field, value in item_data.items():
+                    setattr(record, field, value)
+
+                record.save()
+                retained_ids.add(str(record_id))
+
+            else:
+                model.objects.create(
+                    profile=profile,
+                    **item_data
+                )
+
+        records_to_delete = [
+            record.id
+            for record_id, record in existing_records.items()
+            if record_id not in retained_ids
+        ]
+
+        if records_to_delete:
+            model.objects.filter(
+                profile=profile,
+                id__in=records_to_delete
+            ).delete()
+
+    @transaction.atomic
+    def create(self, validated_data):
+        medical_conditions = validated_data.pop(
+            "medical_conditions", []
+        )
+        dietary_preferences = validated_data.pop(
+            "dietary_preferences", []
+        )
+        restrictions = validated_data.pop(
+            "restrictions", []
+        )
+
+        profile = NutritionalProfile.objects.create(**validated_data)
+
+        self._synchronize_relation(
+            profile,
+            "medical_conditions",
+            MedicalCondition,
+            medical_conditions
+        )
+
+        self._synchronize_relation(
+            profile,
+            "dietary_preferences",
+            DietaryPreference,
+            dietary_preferences
+        )
+
+        self._synchronize_relation(
+            profile,
+            "restrictions",
+            Restriction,
+            restrictions
+        )
+
+        return profile
+
+    @transaction.atomic
+    def update(self, instance, validated_data):
+        medical_conditions = validated_data.pop(
+            "medical_conditions", None
+        )
+        dietary_preferences = validated_data.pop(
+            "dietary_preferences", None
+        )
+        restrictions = validated_data.pop(
+            "restrictions", None
+        )
+
+        for field, value in validated_data.items():
+            setattr(instance, field, value)
+
+        instance.save()
+
+        if medical_conditions is not None:
+            self._synchronize_relation(
+                instance,
+                "medical_conditions",
+                MedicalCondition,
+                medical_conditions
+            )
+
+        if dietary_preferences is not None:
+            self._synchronize_relation(
+                instance,
+                "dietary_preferences",
+                DietaryPreference,
+                dietary_preferences
+            )
+
+        if restrictions is not None:
+            self._synchronize_relation(
+                instance,
+                "restrictions",
+                Restriction,
+                restrictions
+            )
+
+        return instance
 
 
 class FoodCategorySerializer(StrictFieldsMixin, serializers.ModelSerializer):
@@ -558,3 +852,99 @@ class ConsumptionHistorySerializer(serializers.ModelSerializer):
             "consumption_items",
             "created_at"
         ]
+
+
+class NutritionalGoalProposalSerializer(
+    StrictFieldsMixin,
+    serializers.Serializer
+):
+    goal_id = serializers.UUIDField()
+
+    def validate_goal_id(self, value):
+        if not Goal.objects.filter(id=value).exists():
+            raise serializers.ValidationError(
+                "The selected nutritional goal does not exist."
+            )
+
+        return value
+
+
+class NutritionalGoalSerializer(
+    StrictFieldsMixin,
+    serializers.ModelSerializer
+):
+    goal_id = serializers.PrimaryKeyRelatedField(
+        queryset=Goal.objects.all(),
+        source="goal"
+    )
+
+    class Meta:
+        model = NutritionalGoal
+        fields = [
+            "id",
+            "goal_id",
+            "calories",
+            "protein",
+            "carbohydrates",
+            "fat",
+            "fiber",
+            "sugar",
+            "sodium",
+            "start_date",
+            "end_date",
+            "is_active",
+            "created_at",
+        ]
+        read_only_fields = [
+            "id",
+            "start_date",
+            "is_active",
+            "created_at",
+        ]
+
+    def validate(self, attrs):
+        # Reject fields controlled by the backend.
+        read_only_input_fields = [
+            "start_date",
+            "is_active",
+            "created_at",
+        ]
+
+        for field in read_only_input_fields:
+            if field in self.initial_data:
+                raise serializers.ValidationError({
+                    field: "This field is assigned automatically."
+                })
+
+        end_date = attrs.get("end_date")
+
+        if end_date and end_date < timezone.localdate():
+            raise serializers.ValidationError({
+                "end_date": "End date cannot be in the past."
+            })
+
+        positive_fields = [
+            "calories",
+            "protein",
+            "carbohydrates",
+            "fat",
+            "fiber",
+            "sodium",
+        ]
+
+        for field in positive_fields:
+            value = attrs.get(field)
+
+            if value is not None and value <= Decimal("0"):
+                raise serializers.ValidationError({
+                    field: "This value must be greater than zero."
+                })
+
+        sugar = attrs.get("sugar")
+
+        if sugar is not None and sugar < Decimal("0"):
+            raise serializers.ValidationError({
+                "sugar": "Sugar cannot be negative."
+            })
+
+        return attrs

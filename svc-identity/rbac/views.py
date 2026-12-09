@@ -5,6 +5,8 @@ from rest_framework.permissions import IsAuthenticated
 
 from users.models import User
 
+from django.db import transaction
+
 from rest_framework.permissions import IsAuthenticated
 from rbac.permissions import HasKoraPermission
 from clients.unstructured_data_client import send_identity_event
@@ -27,6 +29,19 @@ from rbac.serializers import (
     RolePermissionWriteSerializer,
     UserRolesQuerySerializer
 )
+from activity.event_catalog import (
+    ROLE_CREATED,
+    ROLE_UPDATED,
+    ROLE_DELETED,
+    PERMISSION_CREATED,
+    PERMISSION_UPDATED,
+    PERMISSION_DELETED,
+    USER_ROLE_ASSIGNED,
+    USER_ROLE_REMOVED,
+    ROLE_PERMISSION_ASSIGNED,
+    ROLE_PERMISSION_REMOVED,
+)
+from activity.event_service import record_activity_event
 
 class RoleView(APIView):
     permission_classes = [
@@ -52,11 +67,22 @@ class RoleView(APIView):
             status=status.HTTP_200_OK
         )
 
+    @transaction.atomic
     def post(self, request):
         serializer = RoleWriteSerializer(data=request.data)
 
         if serializer.is_valid():
             role = serializer.save()
+
+            # Record successful role creation.
+            record_activity_event(
+                event=ROLE_CREATED,
+                actor_id=request.user.id,
+                data={
+                    "role_id": role.id,
+                },
+                after_commit=True,
+            )
 
             return Response(
                 {
@@ -89,6 +115,11 @@ class RoleDetailView(APIView):
         "PATCH": "roles.update",
         "DELETE": "roles.delete",
     }
+
+    ACTIVITY_TRACKED_FIELDS = (
+        "name",
+        "description",
+    )
 
     def get_object(self, role_id):
         try:
@@ -124,10 +155,14 @@ class RoleDetailView(APIView):
     def patch(self, request, role_id):
         return self.update_role(request, role_id, partial=True)
 
+    @transaction.atomic
     def update_role(self, request, role_id, partial=False):
-        role = self.get_object(role_id)
+        try:
+            role = Role.objects.select_for_update().get(
+                id=role_id
+            )
 
-        if role is None:
+        except Role.DoesNotExist:
             return Response(
                 {
                     "success": False,
@@ -143,7 +178,38 @@ class RoleDetailView(APIView):
         )
 
         if serializer.is_valid():
-            serializer.save()
+            # Capture the original values of tracked fields.
+            original_values = {
+                field: getattr(role, field)
+                for field in self.ACTIVITY_TRACKED_FIELDS
+            }
+
+            # Persist the validated role information.
+            role = serializer.save()
+
+            # Retrieve the effective persisted values.
+            role.refresh_from_db(
+                fields=self.ACTIVITY_TRACKED_FIELDS
+            )
+
+            # Identify fields that actually changed.
+            modified_fields = [
+                field
+                for field in self.ACTIVITY_TRACKED_FIELDS
+                if original_values[field] != getattr(role, field)
+            ]
+
+            # Record activity only when effective changes exist.
+            if modified_fields:
+                record_activity_event(
+                    event=ROLE_UPDATED,
+                    actor_id=request.user.id,
+                    data={
+                        "role_id": role.id,
+                        "modified_fields": modified_fields,
+                    },
+                    after_commit=True,
+                )
 
             return Response(
                 {
@@ -163,10 +229,14 @@ class RoleDetailView(APIView):
             status=status.HTTP_400_BAD_REQUEST
         )
 
+    @transaction.atomic
     def delete(self, request, role_id):
-        role = self.get_object(role_id)
+        try:
+            role = Role.objects.select_for_update().get(
+                id=role_id
+            )
 
-        if role is None:
+        except Role.DoesNotExist:
             return Response(
                 {
                     "success": False,
@@ -175,7 +245,21 @@ class RoleDetailView(APIView):
                 status=status.HTTP_404_NOT_FOUND
             )
 
+        # Preserve the role identifier before deletion.
+        deleted_role_id = role.id
+
+        # Delete the role from the identity database.
         role.delete()
+
+        # Record successful role deletion.
+        record_activity_event(
+            event=ROLE_DELETED,
+            actor_id=request.user.id,
+            data={
+                "role_id": deleted_role_id,
+            },
+            after_commit=True,
+        )
 
         return Response(
             {
@@ -210,11 +294,22 @@ class PermissionView(APIView):
             status=status.HTTP_200_OK
         )
 
+    @transaction.atomic
     def post(self, request):
         serializer = PermissionWriteSerializer(data=request.data)
 
         if serializer.is_valid():
             permission = serializer.save()
+
+            # Record successful permission creation.
+            record_activity_event(
+                event=PERMISSION_CREATED,
+                actor_id=request.user.id,
+                data={
+                    "permission_id": permission.id,
+                },
+                after_commit=True,
+            )
 
             return Response(
                 {
@@ -247,6 +342,13 @@ class PermissionDetailView(APIView):
         "PATCH": "permissions.update",
         "DELETE": "permissions.delete",
     }
+
+    ACTIVITY_TRACKED_FIELDS = (
+        "name",
+        "resource",
+        "action",
+        "description",
+    )
 
     def get_object(self, permission_id):
         try:
@@ -282,10 +384,14 @@ class PermissionDetailView(APIView):
     def patch(self, request, permission_id):
         return self.update_permission(request, permission_id, partial=True)
 
+    @transaction.atomic
     def update_permission(self, request, permission_id, partial=False):
-        permission = self.get_object(permission_id)
+        try:
+            permission = Permission.objects.select_for_update().get(
+                id=permission_id
+            )
 
-        if permission is None:
+        except Permission.DoesNotExist:
             return Response(
                 {
                     "success": False,
@@ -301,7 +407,38 @@ class PermissionDetailView(APIView):
         )
 
         if serializer.is_valid():
-            serializer.save()
+            # Capture the original values of tracked fields.
+            original_values = {
+                field: getattr(permission, field)
+                for field in self.ACTIVITY_TRACKED_FIELDS
+            }
+
+            # Persist the validated permission information.
+            permission = serializer.save()
+
+            # Retrieve the effective persisted values.
+            permission.refresh_from_db(
+                fields=self.ACTIVITY_TRACKED_FIELDS
+            )
+
+            # Identify fields that actually changed.
+            modified_fields = [
+                field
+                for field in self.ACTIVITY_TRACKED_FIELDS
+                if original_values[field] != getattr(permission, field)
+            ]
+
+            # Record activity only when effective changes exist.
+            if modified_fields:
+                record_activity_event(
+                    event=PERMISSION_UPDATED,
+                    actor_id=request.user.id,
+                    data={
+                        "permission_id": permission.id,
+                        "modified_fields": modified_fields,
+                    },
+                    after_commit=True,
+                )
 
             return Response(
                 {
@@ -320,10 +457,14 @@ class PermissionDetailView(APIView):
             }
         )
 
+    @transaction.atomic
     def delete(self, request, permission_id):
-        permission = self.get_object(permission_id)
+        try:
+            permission = Permission.objects.select_for_update().get(
+                id=permission_id
+            )
 
-        if permission is None:
+        except Permission.DoesNotExist:
             return Response(
                 {
                     "success": False,
@@ -332,7 +473,21 @@ class PermissionDetailView(APIView):
                 status=status.HTTP_404_NOT_FOUND
             )
 
+        # Preserve the permission identifier before deletion.
+        deleted_permission_id = permission.id
+
+        # Delete the permission from the identity database.
         permission.delete()
+
+        # Record successful permission deletion.
+        record_activity_event(
+            event=PERMISSION_DELETED,
+            actor_id=request.user.id,
+            data={
+                "permission_id": deleted_permission_id,
+            },
+            after_commit=True,
+        )
 
         return Response(
             {
@@ -366,11 +521,23 @@ class UserRoleView(APIView):
             status=status.HTTP_200_OK
         )
 
+    @transaction.atomic
     def post(self, request):
         serializer = UserRoleWriteSerializer(data=request.data)
 
         if serializer.is_valid():
             user_role = serializer.save()
+
+            # Record successful role assignment to a user.
+            record_activity_event(
+                event=USER_ROLE_ASSIGNED,
+                actor_id=request.user.id,
+                data={
+                    "user_id": user_role.user_id,
+                    "role_id": user_role.role_id,
+                },
+                after_commit=True,
+            )
 
             return Response(
                 {
@@ -430,10 +597,14 @@ class UserRoleDetailView(APIView):
             status=status.HTTP_200_OK
         )
 
+    @transaction.atomic
     def delete(self, request, user_role_id):
-        user_role = self.get_object(user_role_id)
+        try:
+            user_role = UserRole.objects.select_for_update().get(
+                id=user_role_id
+            )
 
-        if user_role is None:
+        except UserRole.DoesNotExist:
             return Response(
                 {
                     "success": False,
@@ -442,7 +613,23 @@ class UserRoleDetailView(APIView):
                 status=status.HTTP_404_NOT_FOUND
             )
 
+        # Preserve the related identifiers before deletion.
+        user_id = user_role.user_id
+        role_id = user_role.role_id
+
+        # Remove the user-role association.
         user_role.delete()
+
+        # Record successful role removal from a user.
+        record_activity_event(
+            event=USER_ROLE_REMOVED,
+            actor_id=request.user.id,
+            data={
+                "user_id": user_id,
+                "role_id": role_id,
+            },
+            after_commit=True,
+        )
 
         return Response(
             {
@@ -477,11 +664,23 @@ class RolePermissionView(APIView):
             status=status.HTTP_200_OK
         )
 
+    @transaction.atomic
     def post(self, request):
         serializer = RolePermissionWriteSerializer(data=request.data)
 
         if serializer.is_valid():
             role_permission = serializer.save()
+
+            # Record successful permission assignment to a role.
+            record_activity_event(
+                event=ROLE_PERMISSION_ASSIGNED,
+                actor_id=request.user.id,
+                data={
+                    "role_id": role_permission.role_id,
+                    "permission_id": role_permission.permission_id,
+                },
+                after_commit=True,
+            )
 
             return Response(
                 {
@@ -541,10 +740,16 @@ class RolePermissionDetailView(APIView):
             status=status.HTTP_200_OK
         )
 
+    @transaction.atomic
     def delete(self, request, role_permission_id):
-        role_permission = self.get_object(role_permission_id)
+        try:
+            role_permission = (
+                RolePermission.objects.select_for_update().get(
+                    id=role_permission_id
+                )
+            )
 
-        if role_permission is None:
+        except RolePermission.DoesNotExist:
             return Response(
                 {
                     "success": False,
@@ -553,7 +758,23 @@ class RolePermissionDetailView(APIView):
                 status=status.HTTP_404_NOT_FOUND
             )
 
+        # Preserve the related identifiers before deletion.
+        role_id = role_permission.role_id
+        permission_id = role_permission.permission_id
+
+        # Remove the role-permission association.
         role_permission.delete()
+
+        # Record successful permission removal from a role.
+        record_activity_event(
+            event=ROLE_PERMISSION_REMOVED,
+            actor_id=request.user.id,
+            data={
+                "role_id": role_id,
+                "permission_id": permission_id,
+            },
+            after_commit=True,
+        )
 
         return Response(
             {

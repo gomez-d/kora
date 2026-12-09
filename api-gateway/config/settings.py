@@ -26,6 +26,11 @@ load_dotenv(BASE_DIR / '.env')
 IDENTITY_SERVICE_URL = os.getenv('IDENTITY_SERVICE_URL')
 BUSINESS_SERVICE_URL = os.getenv('BUSINESS_SERVICE_URL')
 AI_SERVICE_URL = os.getenv("AI_SERVICE_URL")
+# Shared token used to authenticate internal Gateway-to-AI requests.
+# The credential must be configured outside the source code.
+AI_INTERNAL_SERVICE_TOKEN = os.getenv(
+    "AI_INTERNAL_SERVICE_TOKEN"
+)
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 

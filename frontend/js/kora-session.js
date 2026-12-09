@@ -4,6 +4,15 @@
 
     var api = global.KoraApi;
 
+    function loginUrl() {
+        
+        var path = window.location.pathname || "";
+        if (path.indexOf("/app/") !== -1 || /\/app\/[^/]*$/.test(path)) {
+            return "../login.html";
+        }
+        return "login.html";
+    }
+
     function isAuthenticated() {
         return Boolean(
             api &&
@@ -18,7 +27,7 @@
 
     async function requireAuth() {
         if (!api) {
-            window.location.replace("../login.html");
+            window.location.replace(loginUrl());
             return false;
         }
 
@@ -27,11 +36,10 @@
 
             if (!valid) {
                 api.clearSession();
-                window.location.replace("../login.html");
+                window.location.replace(loginUrl());
                 return false;
             }
 
-            // Mostrar la página cuando la sesión es válida.
             document.documentElement.style.visibility = "visible";
 
             return true;
@@ -40,7 +48,7 @@
             console.error("Error al validar la sesión:", error);
 
             api.clearSession();
-            window.location.replace("../login.html");
+            window.location.replace(loginUrl());
             return false;
         }
     }
@@ -49,7 +57,7 @@
         try {
             await api.logout();
         } finally {
-            window.location.replace("../login.html");
+            window.location.replace(loginUrl());
         }
     }
 
